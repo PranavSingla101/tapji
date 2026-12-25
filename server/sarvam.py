@@ -11,6 +11,9 @@ from lines import LANGUAGES, VOICES
 _audio_cache: dict[tuple[str, str], str] = {}
 _line_cache: dict[tuple[str, str], str] = {}
 
+# Going back is decided in code, and searching means typing, which is harder than looking.
+SKIP = {"navigate up", "back", "search settings"}
+
 
 @lru_cache
 def client() -> AsyncSarvamAI:
@@ -39,21 +42,40 @@ async def decide(state: dict, question: str, options: dict[str, str]) -> tuple[s
     return answer.choice, answer.probabilities[answer.choice]
 
 
-async def pick(goal: str, app: str, items: list[dict]) -> tuple[str, dict | None, float]:
-    """Sarvam Prism: score every button on screen, plus going back, scrolling and finishing."""
-    pressable = {f"item_{i['id']}": i for i in items if i["clickable"]}
-    options = {k: f"Pressing '{i['label']}' is the usual next step towards the goal" for k, i in pressable.items()}
-    options |= {
-        "back": "This screen is about something else, so they must leave it to reach the goal",
-        "scroll": "This is the right list, but the item they need is not shown and is probably further down",
-        "explain": "The slider or switch that directly achieves the goal is on this screen now",
-    }
-    choice, sure = await decide(
-        {"goal": goal, "open_screen": app, "on_screen": [f"{i['type'] or 'item'}: {i['label']}" for i in items]},
-        "Someone is finding their way around an Android phone. What should they do next to reach the goal?",
-        options)
-    target = pressable.get(choice)
-    return ("point" if target else choice), target, sure
+async def pick(goal: str, app: str, items: list[dict]) -> tuple[dict | None, float, str]:
+    """Sarvam Prism, two questions at once.
+
+    Returns the button or control to use (None if nothing here helps), how sure it is, and
+    whether this screen is a general "menu", the "right" page or the "wrong" one.
+    """
+    options, targets = {}, {}
+    for item in items:
+        label = item["label"]
+        if item["type"] == "slider":
+            key = f"use_{item['id']}"
+            options[key] = f"Adjusting '{label}' on this screen directly does what they want"
+        elif item["clickable"] and label.strip().lower() not in SKIP:
+            key = f"press_{item['id']}"
+            options[key] = f"Pressing '{label}' is the usual next step towards the goal"
+        else:
+            continue
+        targets[key] = item
+    options["none"] = "None of the buttons on this screen lead to the goal"
+
+    r = await client().decisions.create(
+        model="sarvam-prism",
+        state={"goal": goal, "open_screen": app, "on_screen": [f"{i['type'] or 'item'}: {i['label']}" for i in items]},
+        questions={
+            "next": {"type": "choice", "criteria": options, "instructions":
+                     "Someone is finding their way around an Android phone. What should they do next to reach the goal?"},
+            "place": {"type": "choice", "instructions": "What kind of screen is open?", "criteria": {
+                "menu": "A general menu that leads to many different things, such as the home screen or the main Settings list",
+                "right": "A specific page about the same topic as the goal",
+                "wrong": "A specific page about a different topic from the goal"}},
+        },
+    )
+    best = r.answers["next"]
+    return targets.get(best.choice), best.probabilities[best.choice], r.answers["place"].choice
 
 
 async def write(task: str, facts: dict, language: str) -> str:

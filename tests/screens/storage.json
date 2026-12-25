@@ -1,0 +1,79 @@
+{
+ "package": "com.android.settings",
+ "app": "Storage",
+ "can_scroll_down": true,
+ "items": [
+  {
+   "id": 1,
+   "label": "Storage",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 2,
+   "label": "Navigate up",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 3,
+   "label": "7.5 GB used",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 4,
+   "label": "16 GB total",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 5,
+   "label": "Free up space",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 6,
+   "label": "Images",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 7,
+   "label": "Videos",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 8,
+   "label": "Audio",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 9,
+   "label": "Apps",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 10,
+   "label": "Games",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 11,
+   "label": "Documents",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 12,
+   "label": "Other",
+   "type": "button",
+   "clickable": true
+  }
+ ]
+}

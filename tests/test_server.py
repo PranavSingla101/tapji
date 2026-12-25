@@ -13,9 +13,16 @@ import safety  # noqa: E402
 import sarvam  # noqa: E402
 
 
-def screen(*labels, package="com.android.settings", **extra):
-    items = [{"id": n, "label": label, "clickable": True, **extra} for n, label in enumerate(labels, 1)]
-    return {"package": package, "items": items}
+def screen(*labels, package="com.android.settings", **about):
+    items = [{"id": n, "label": label, "type": "button", "clickable": True} for n, label in enumerate(labels, 1)]
+    return {"package": package, "items": items, **about}
+
+
+def button(n, label, **extra):
+    return {"id": n, "label": label, "type": "button", "clickable": True, "checked": None, **extra}
+
+
+NOTHING_HERE = (None, 0.9, "wrong")
 
 
 @pytest.fixture
@@ -62,23 +69,47 @@ def go_next(where):
 
 
 def test_points_then_recovers_from_a_wrong_press_then_explains(models):
-    models["steps"] = [("point", {"id": 2, "label": "Display"}, 0.9), ("back", None, 0.5), ("explain", None, 0.9)]
+    models["steps"] = [(button(2, "Display"), 0.9, "menu"), NOTHING_HERE,
+                       (button(1, "Brightness", type="slider"), 0.9, "right")]
     first = ask(screen("Battery", "Display"))
     assert first["target"] == {"id": 2, "label": "Display"} and first["say"] == "Display दबाइए।"
     assert go_next(screen("Battery Saver"))["action"] == "back"
-    assert go_next(screen("Brightness"))["action"] == "explain"
+    slider = screen("Brightness")
+    slider["items"][0].update(type="slider", clickable=False)
+    last = go_next(slider)
+    assert last["action"] == "explain" and last["target"]["label"] == "Brightness"
 
 
 def test_never_points_at_something_that_is_not_there(models):
-    models["steps"] = [("point", {"id": 9, "label": "Display"}, 0.9), ("point", {"id": 1, "label": "Display"}, 0.9)]
+    models["steps"] = [(button(9, "Display"), 0.9, "menu"), (button(1, "Display"), 0.9, "menu")]
     for _ in range(2):
-        r = ask(screen("Battery"))
-        assert r["action"] == "stop" and r["target"] is None
+        assert ask(screen("Battery"))["target"] is None
 
 
-def test_says_it_is_lost_instead_of_guessing(models):
-    models["steps"] = [("point", {"id": 1, "label": "Battery"}, 0.2)]
-    assert ask(screen("Battery"))["action"] == "stop"
+def test_looks_elsewhere_instead_of_guessing(models):
+    models["steps"] = [(button(1, "Battery"), 0.3, "menu")] * 5
+    assert ask(screen("Battery", can_scroll_down=True))["action"] == "scroll"
+    assert ask(screen("Battery", can_scroll_up=True))["action"] == "scroll_up"
+    assert ask(screen("Battery"))["action"] == "back"
+    assert ask(screen("Battery", home=True, can_scroll_down=True))["action"] == "scroll"
+    assert ask(screen("Battery", home=True))["action"] == "stop"
+
+
+def test_goes_back_from_a_wrong_page_even_if_it_scrolls(models):
+    models["steps"] = [NOTHING_HERE]
+    assert ask(screen("Battery Saver", can_scroll_down=True))["action"] == "back"
+
+
+def test_says_done_when_the_switch_flips(models):
+    def dark(on):
+        s = screen("Dark theme")
+        s["items"][0].update(type="switch", checked=on)
+        return s
+
+    models["steps"] = [(button(1, "Dark theme", type="switch", checked=False), 0.9, "right")] * 2
+    assert ask(dark(False))["action"] == "point"
+    assert go_next(dark(False))["action"] == "point"
+    assert go_next(dark(True))["action"] == "done"
 
 
 def test_payment_apps_are_never_read(models):
@@ -88,7 +119,7 @@ def test_payment_apps_are_never_read(models):
 
 
 def test_codes_and_passwords_never_reach_a_model(models):
-    models["steps"] = [("back", None, 0.9)]
+    models["steps"] = [NOTHING_HERE]
     where = screen("Your OTP is 482913")
     where["items"].append({"id": 2, "label": "hunter2", "clickable": True, "password": True})
     ask(where)
@@ -116,7 +147,7 @@ def test_an_unsure_all_clear_becomes_not_sure(models, monkeypatch):
 
 def test_a_short_word_does_not_switch_language_mid_task(models):
     clip = {"files": {"audio": ("q.wav", b"x")}}
-    models["steps"] = [("scroll", None, 0.9)]
+    models["steps"] = [NOTHING_HERE]
     models["heard"] = ("ਸਕ੍ਰੀਨ", "pa-IN", 0.95)
     assert ask(screen("A"), "", **clip)["language"] == "pa-IN"
     models["kind"], models["heard"] = ("why", 0.9), ("haan", "hi-IN", 0.95)
@@ -131,7 +162,7 @@ def test_other_languages_are_translated_without_changing_the_button_name(models,
         return "{label} টিপুন।"
 
     monkeypatch.setattr(sarvam, "translate_line", translate_line)
-    models["steps"] = [("point", {"id": 1, "label": "Display"}, 0.9)]
+    models["steps"] = [(button(1, "Display"), 0.9, "menu")]
     assert ask(screen("Display"), language="bn-IN")["say"] == "Display টিপুন।"
     assert sent == ["Press {label}."]
 
@@ -141,12 +172,12 @@ def test_falls_back_to_english_if_translation_fails(models, monkeypatch):
         raise RuntimeError
 
     monkeypatch.setattr(sarvam, "translate_line", broken)
-    models["steps"] = [("point", {"id": 1, "label": "Display"}, 0.9)]
+    models["steps"] = [(button(1, "Display"), 0.9, "menu")]
     assert ask(screen("Display"), language="ta-IN")["say"] == "Press Display."
 
 
 def test_stops_after_too_many_steps(models):
-    models["steps"] = [("scroll", None, 0.9)] * 20
+    models["steps"] = [NOTHING_HERE] * 20
     ask(screen("A"))
     assert [go_next(screen("A"))["action"] for _ in range(12)][-1] == "stop"
 

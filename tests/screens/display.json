@@ -1,0 +1,85 @@
+{
+ "package": "com.android.settings",
+ "app": "Display & touch",
+ "can_scroll_down": true,
+ "items": [
+  {
+   "id": 1,
+   "label": "Display & touch",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 2,
+   "label": "Navigate up",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 3,
+   "label": "Brightness",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 4,
+   "label": "Brightness level",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 5,
+   "label": "Lock display",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 6,
+   "label": "Lock screen",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 7,
+   "label": "Screen timeout",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 8,
+   "label": "Appearance",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 9,
+   "label": "Dark theme",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 10,
+   "label": "Dark theme",
+   "type": "switch",
+   "clickable": true
+  },
+  {
+   "id": 11,
+   "label": "Screen saver",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 12,
+   "label": "Display size and text",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 13,
+   "label": "Navigation mode",
+   "type": "button",
+   "clickable": true
+  }
+ ]
+}

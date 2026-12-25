@@ -17,7 +17,7 @@ log = logging.getLogger("tapji")
 app = FastAPI(title="TapJi")
 
 MAX_STEPS = 12
-MIN_SURE = 0.35  # below this, say "I can't find it" instead of guessing
+MIN_SURE = 0.5  # below this, look elsewhere instead of guessing
 MAX_SESSIONS = 200
 MAX_AUDIO = 3_000_000
 
@@ -48,11 +48,15 @@ class Item(BaseModel):
     type: str = ""
     clickable: bool = False
     password: bool = False
+    checked: bool | None = None  # switches only
 
 
 class Screen(BaseModel):
     package: str
     app: str = ""
+    home: bool = False  # the launcher: home screen or app list
+    can_scroll_down: bool = False
+    can_scroll_up: bool = False
     items: list[Item] = []
 
 
@@ -67,6 +71,7 @@ class Session:
     goal: str = ""
     steps: int = 0
     history: list[str] = field(default_factory=list)
+    switch: tuple[str, bool] | None = None  # the switch just pointed at, and its state then
 
 
 sessions: OrderedDict[str, Session] = OrderedDict()
@@ -113,24 +118,36 @@ async def guide(s: Session, screen: Screen, items: list[dict]) -> dict:
         return await reply(s, "stop", await say_line(s, "lost"))
     s.steps += 1
 
-    where = screen.app or screen.package
-    action, target, sure = await sarvam.pick(s.goal, where, items)
-    if target:  # check it again in code: it must be on screen and pressable
+    if s.switch:  # they flipped the switch they came for
+        label, before = s.switch
+        if any(i["label"] == label and i["checked"] is (not before) for i in items):
+            s.goal, s.switch = "", None
+            return await reply(s, "done", await say_line(s, "done"))
+
+    where = "Phone home screen" if screen.home else screen.app or screen.package
+    target, sure, place = await sarvam.pick(s.goal, where, items)
+    if target and sure >= MIN_SURE:
+        # Check it again in code: it must be on screen and usable.
         target = safety.find_target(items, target["id"], target["label"])
-    if sure >= MIN_SURE:
-        if target:
-            s.history.append(f"pointed at {target['label']}")
-            return await reply(s, "point", await say_line(s, "point", target["label"]), target)
-        if action in ("back", "scroll"):
-            s.history.append(action)
-            return await reply(s, action, await say_line(s, action))
-        if action == "explain":
+        if target and target["type"] == "slider":
             say = await sarvam.write(
                 "They have reached the control they need. Say how to use it to reach their goal. "
                 "On a slider, left is less and right is more.",
-                {"goal": s.goal, "screen": where, "controls": [i["label"] for i in items]}, s.language)
+                {"goal": s.goal, "screen": where, "control": target["label"]}, s.language)
             s.goal = ""
-            return await reply(s, "explain", say)
+            return await reply(s, "explain", say, target)
+        if target:
+            s.switch = (target["label"], target["checked"]) if target["checked"] is not None else None
+            s.history.append(f"pointed at {target['label']}")
+            return await reply(s, "point", await say_line(s, "point", target["label"]), target)
+
+    if screen.home or place != "wrong":
+        if screen.can_scroll_down:
+            return await reply(s, "scroll", await say_line(s, "scroll"))
+        if screen.can_scroll_up:
+            return await reply(s, "scroll_up", await say_line(s, "scroll_up"))
+    if not screen.home:
+        return await reply(s, "back", await say_line(s, "back"))
     s.goal = ""
     return await reply(s, "stop", await say_line(s, "lost"))
 
@@ -201,7 +218,7 @@ async def ask(session: str = Form(), screen: str = Form(), text: str = Form(""),
             {"goal": s.goal, "last_step": s.history[-1:], "question": text}, s.language)
         return await reply(s, "why", say)
 
-    s.goal, s.steps, s.history = text, 0, []
+    s.goal, s.steps, s.history, s.switch = text, 0, [], None
     return await guide(s, seen, items)
 
 

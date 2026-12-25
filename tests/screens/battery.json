@@ -1,0 +1,61 @@
+{
+ "package": "com.android.settings",
+ "app": "Battery",
+ "can_scroll_down": true,
+ "items": [
+  {
+   "id": 1,
+   "label": "Battery",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 2,
+   "label": "Navigate up",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 3,
+   "label": "100%",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 4,
+   "label": "Charged",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 5,
+   "label": "Battery usage",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 6,
+   "label": "Battery Saver",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 7,
+   "label": "Battery percentage",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 8,
+   "label": "Battery widget",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 9,
+   "label": "Remaining battery life is approximate and can change based on usage",
+   "type": "text",
+   "clickable": false
+  }
+ ]
+}

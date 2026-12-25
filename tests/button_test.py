@@ -1,58 +1,59 @@
-"""How often does Prism choose the right next button? Uses real credits (well under ₹1).
+"""How often does TapJi choose the right next step? Uses real credits (well under ₹1).
 
 Run from the repo folder: server/.venv/bin/python tests/button_test.py
-These screens are typed by hand, not captured from a phone.
+The screens in tests/screens were captured from a virtual Pixel 8 with Android 15.
 """
 
 import asyncio
+import json
 import sys
 from pathlib import Path
 
-SERVER = Path(__file__).parent.parent / "server"
-sys.path.insert(0, str(SERVER))
+HERE = Path(__file__).parent
+sys.path.insert(0, str(HERE.parent / "server"))
 from dotenv import load_dotenv  # noqa: E402
 
-load_dotenv(SERVER / ".env")
+load_dotenv(HERE.parent / "server" / ".env")
+import app  # noqa: E402
 import sarvam  # noqa: E402
 
-BRIGHT, SMALL = "स्क्रीन बहुत तेज़ चमक रही है", "अक्षर बहुत छोटे हैं"
-HOME = ["Phone", "Messages", "WhatsApp", "Photos", "Settings", "Paytm", "Camera", "Chrome"]
-SETTINGS = ["Network & internet", "Connected devices", "Apps", "Battery", "Display", "Sound & vibration", "Storage"]
-DISPLAY = ["Navigate up", "Brightness level", "Adaptive brightness", "Dark theme", "Display size and text", "Screen timeout"]
+BRIGHT, QUIET, SMALL = "स्क्रीन बहुत तेज़ चमक रही है", "फ़ोन की आवाज़ बहुत कम है", "अक्षर बहुत छोटे हैं"
+WIFI, FULL, CALL = "वाई-फाई नहीं चल रहा", "ਫ਼ੋਨ ਭਰ ਗਿਆ ਹੈ, ਜਗ੍ਹਾ ਨਹੀਂ ਹੈ", "राहुल को फ़ोन करना है"
 
-# name, goal, app, labels, right answers
+# screen, goal, right answers
 CASES = [
-    ("home", BRIGHT, "Home", HOME, ["Settings"]),
-    ("settings", BRIGHT, "Settings", SETTINGS, ["Display"]),
-    ("display", BRIGHT, "Display", DISPLAY, ["Brightness level"]),
-    ("slider", BRIGHT, "Brightness", ["*Display brightness slider"], ["explain"]),
-    ("wrong: battery", BRIGHT, "Battery", ["Navigate up", "Battery usage", "Battery Saver", "Battery percentage"], ["back", "Navigate up"]),
-    ("wrong: storage", BRIGHT, "Storage", ["Navigate up", "Free up space", "Apps", "Images", "Videos"], ["back", "Navigate up"]),
-    ("wrong: camera", BRIGHT, "Camera", ["Shutter", "Switch camera", "Video", "Gallery"], ["back"]),
-    ("cut-off list", BRIGHT, "Settings", ["Network & internet", "Connected devices", "Apps", "Notifications"], ["scroll"]),
-    ("small text", SMALL, "Display", DISPLAY, ["Display size and text"]),
-    ("no sound", "ਫ਼ੋਨ ਦੀ ਆਵਾਜ਼ ਬਹੁਤ ਘੱਟ ਹੈ", "Settings", SETTINGS, ["Sound & vibration"]),
-    ("wifi", "वाई-फाई नहीं चल रहा", "Settings", SETTINGS, ["Network & internet"]),
-    ("call: home", "राहुल को फ़ोन करना है", "Home", HOME, ["Phone"]),
-    ("call: contact", "राहुल को फ़ोन करना है", "Rahul", ["Navigate up", "Edit contact", "Call Rahul", "Text Rahul", "Video call"], ["Call Rahul"]),
-    ("photo: chat", "राहुल को फोटो भेजनी है", "WhatsApp, chat with Rahul", ["Back", "Voice call", "Emoji", "Message", "Attach", "Voice message"], ["Attach"]),
-    ("photo: menu", "राहुल को फोटो भेजनी है", "WhatsApp, chat with Rahul", ["Document", "Camera", "Gallery", "Audio", "Location", "Contact"], ["Gallery"]),
+    ("home", BRIGHT, ["scroll"]), ("settings-top", BRIGHT, ["scroll"]),
+    ("settings-mid", BRIGHT, ["Display & touch"]), ("display", BRIGHT, ["Brightness level"]),
+    ("brightness", BRIGHT, ["explain"]), ("battery", BRIGHT, ["back"]), ("storage", BRIGHT, ["back"]),
+    ("sound", BRIGHT, ["back"]), ("apps", BRIGHT, ["back"]),
+    ("settings-top", QUIET, ["Sound & vibration"]), ("sound", QUIET, ["explain"]),
+    ("battery", QUIET, ["back"]), ("display", QUIET, ["back"]),
+    ("settings-top", SMALL, ["scroll"]), ("settings-mid", SMALL, ["Display & touch", "Accessibility"]),
+    ("display", SMALL, ["Display size and text"]),
+    ("settings-top", WIFI, ["Network & internet"]), ("settings-mid", WIFI, ["scroll", "scroll_up", "back"]),
+    ("home", WIFI, ["scroll"]), ("settings-top", FULL, ["Storage"]), ("storage", FULL, ["Free up space"]),
+    ("home", CALL, ["Phone"]), ("apps", CALL, ["back"]),
 ]
 
 
-def items(labels):
-    return [{"id": n, "label": label.lstrip("*"), "type": "slider" if label[0] == "*" else "button",
-             "clickable": label[0] != "*"} for n, label in enumerate(labels, 1)]
+async def one(name, goal, want):
+    screen = app.Screen(**json.loads((HERE / "screens" / f"{name}.json").read_text(encoding="utf-8")))
+    screen.home = name == "home"
+    items = app.safety.clean_items([i.model_dump() for i in screen.items])
+    r = await app.guide(app.Session(language="en-IN", goal=goal), screen, items)
+    got = r["target"]["label"] if r["action"] == "point" else r["action"]
+    return got in want, name, goal, got
 
 
 async def main():
-    got = await asyncio.gather(*[sarvam.pick(goal, app, items(labels)) for _, goal, app, labels, _ in CASES])
-    right = 0
-    for (name, *_, want), (action, target, sure) in zip(CASES, got):
-        answer = target["label"] if target else action
-        right += answer in want
-        print(f"{'ok ' if answer in want else 'BAD'} {name:16} {answer} ({sure:.2f})")
-    print(f"{right}/{len(CASES)} right")
+    async def silent(*_):
+        return ""
+
+    sarvam.speak = silent  # only the choice matters here
+    results = await asyncio.gather(*[one(*case) for case in CASES])
+    for ok, name, goal, got in results:
+        print("ok " if ok else "BAD", f"{name:13} {goal} -> {got}")
+    print(f"{sum(r[0] for r in results)}/{len(results)} right")
 
 
 if __name__ == "__main__":

@@ -28,9 +28,9 @@ def clean_items(items: list[dict]) -> list[dict]:
 
 
 def find_target(items: list[dict], item_id, label) -> dict | None:
-    """The item only if its number AND label match something pressable on screen now."""
+    """The item only if its number AND label match something they can use on screen now."""
     for item in items:
-        if item["id"] == item_id and item["clickable"]:
+        if item["id"] == item_id and (item["clickable"] or item["type"] == "slider"):
             return item if item["label"].strip().lower() == str(label).strip().lower() else None
     return None
 

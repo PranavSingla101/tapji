@@ -1,0 +1,97 @@
+{
+ "package": "com.android.settings",
+ "app": "Sound & vibration",
+ "can_scroll_down": true,
+ "items": [
+  {
+   "id": 1,
+   "label": "Sound & vibration",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 2,
+   "label": "Navigate up",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 3,
+   "label": "Media volume",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 4,
+   "label": "Media volume",
+   "type": "slider",
+   "clickable": false
+  },
+  {
+   "id": 5,
+   "label": "Audio will play on",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 6,
+   "label": "Call volume",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 7,
+   "label": "Call volume",
+   "type": "slider",
+   "clickable": false
+  },
+  {
+   "id": 8,
+   "label": "Ring volume",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 9,
+   "label": "Ring volume",
+   "type": "slider",
+   "clickable": false
+  },
+  {
+   "id": 10,
+   "label": "Notification volume",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 11,
+   "label": "Notification volume",
+   "type": "slider",
+   "clickable": false
+  },
+  {
+   "id": 12,
+   "label": "Alarm volume",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 13,
+   "label": "Alarm volume",
+   "type": "slider",
+   "clickable": false
+  },
+  {
+   "id": 14,
+   "label": "Do Not Disturb",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 15,
+   "label": "Phone ringtone",
+   "type": "button",
+   "clickable": true
+  }
+ ]
+}

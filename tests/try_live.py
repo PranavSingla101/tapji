@@ -28,7 +28,7 @@ async def main():
     print("Saaras:", text, language, sure)
     kind = await sarvam.decide({"person_said": text}, "What does this person want?", REQUESTS)
     print("Prism:", kind)
-    _, target, sure = await sarvam.pick(text, "Settings", ITEMS)
+    target, sure, _ = await sarvam.pick(text, "Settings", ITEMS)
     print("Prism, next button:", target, sure)
     why = await sarvam.write("Explain why they should press Display.", {"goal": text}, "hi-IN")
     print("105B:", why)

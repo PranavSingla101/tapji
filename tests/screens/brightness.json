@@ -1,0 +1,19 @@
+{
+ "package": "com.android.systemui",
+ "app": "Display brightness",
+ "can_scroll_down": false,
+ "items": [
+  {
+   "id": 1,
+   "label": "Display brightness",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 2,
+   "label": "Display brightness",
+   "type": "slider",
+   "clickable": false
+  }
+ ]
+}

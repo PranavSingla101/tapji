@@ -4,7 +4,7 @@
 
 TapJi helps parents find their way around an Android phone in their own language. They say what's wrong, and a finger on the screen shows them what to press, one step at a time.
 
-> **Status: early.** The server works with the real Sarvam models on typed-in example screens. There's no Android app yet, so nothing runs on a phone. This README describes what's being built for the Sarvam Year-End Hackathon.
+> **Status: early.** The server works with the real Sarvam models on screens saved from a virtual phone. There's no Android app yet, so nothing runs on a phone. This README describes what's being built for the Sarvam Year-End Hackathon.
 
 ## The problem
 
@@ -29,7 +29,7 @@ There's a clickable sketch in [screens.html](screens.html). Download it and open
 
 | Part | Status |
 |---|---|
-| Server | Works. Picks the right next button on 14 of 15 example screens, which were typed by hand |
+| Server | Works. Chooses the right next step in 21 of 23 cases, on nine screens saved from a virtual Pixel 8 |
 | Android app | Not started |
 
 None of these work on a phone yet:

@@ -2,7 +2,7 @@
 
 Written 25 December 2026, before any code. See the [README](README.md) for what works now.
 
-> **Changed since:** Prism picks the next button, not 105B. On 15 hand-typed screens, Prism got 14 right and 105B got 6 at best. 105B writes the explanations instead.
+> **Changed since:** Prism picks the next button, not 105B. On 15 hand-typed screens, Prism got 14 right and 105B got 6 at best. 105B writes the explanations instead. Sarvam Translate now covers the eight languages without hand-written steps. [IDEA.md](IDEA.md) is the up-to-date description.
 
 What the app does is in [IDEA.md](IDEA.md). How it looks is in [screens.html](screens.html).
 

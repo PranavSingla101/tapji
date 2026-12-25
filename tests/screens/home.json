@@ -1,0 +1,97 @@
+{
+ "package": "com.google.android.apps.nexuslauncher",
+ "app": "At a glance",
+ "can_scroll_down": true,
+ "items": [
+  {
+   "id": 1,
+   "label": "At a glance",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 2,
+   "label": "Fri, Dec 25",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 3,
+   "label": "Play Store",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 4,
+   "label": "Gmail",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 5,
+   "label": "Photos",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 6,
+   "label": "YouTube",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 7,
+   "label": "Home",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 8,
+   "label": "Phone",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 9,
+   "label": "Messages",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 10,
+   "label": "Chrome",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 11,
+   "label": "Play Store",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 12,
+   "label": "Google search",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 13,
+   "label": "Google app",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 14,
+   "label": "Voice search",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 15,
+   "label": "Google Lens",
+   "type": "button",
+   "clickable": true
+  }
+ ]
+}

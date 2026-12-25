@@ -129,15 +129,15 @@ Checked on 25 December 2026, with the real Sarvam models.
 
 | Question | Answer |
 |---|---|
-| Does it pick the right button? | 22 of 25 cases, on ten screens saved from a virtual Pixel 8 with Android 15. Two of the three misses were on the "All apps" page |
+| Does it pick the right button? | 25 of 28 cases, on eleven screens from a virtual Pixel 8 with Android 15. Two of the three misses were on the "All apps" page |
 | Does a full task work on a phone? | Yes, on the virtual phone: brightness, bigger text, calling and the scam check each worked 3 times out of 3, asked in different words and languages. The questions were typed, not spoken |
 | Does it spot scams? | 10 of 10 made-up scams flagged. Of 10 normal messages, 9 were fine and 1 was "not sure" |
-| Does the microphone work over other apps? | It records. Speaking to it hasn't been tried |
+| Does the microphone work over other apps? | Yes. One spoken Hindi request was understood word for word. That first try also got stuck in a loop, which is now fixed |
 | How fast is it? | About 1 to 2 seconds from a press to the next pointer |
 | Does each language work? | One step, spoken by a computer-made voice, worked in all 11 |
 | Is there an app? | A first version, on the virtual phone only |
 
-**Not tested at all:** real voices, older speakers, noisy rooms, or an actual parent.
+**Not tested at all:** older speakers, noisy rooms, or an actual parent.
 
 ## The demo
 

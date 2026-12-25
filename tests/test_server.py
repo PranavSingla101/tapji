@@ -114,6 +114,34 @@ def test_trusts_the_page_it_sent_them_to(models):
     assert go_next(screen("Dark theme", app="Display", can_scroll_down=True))["action"] == "scroll"
 
 
+def test_never_goes_back_to_a_dead_end(models):
+    """What happened to the first person who spoke to TapJi: System, back, System, back..."""
+    models["steps"] = [(button(1, "System"), 0.95, "menu"), NOTHING_HERE, (None, 0.9, "menu")]
+    assert ask(screen("System", can_scroll_up=True))["action"] == "point"
+    assert go_next(screen("Languages", app="System"))["action"] == "back"
+    assert go_next(screen("System", can_scroll_up=True))["action"] == "scroll_up"
+    assert "System" not in str(models["seen"][-1])
+
+
+def test_a_weak_guess_waits_until_the_whole_list_is_seen(models):
+    guess = (button(1, "System"), 0.85, "menu")
+    models["steps"] = [guess] * 6
+    assert ask(screen("System", can_scroll_down=True))["action"] == "scroll"
+    assert go_next(screen("System", can_scroll_up=True))["action"] == "scroll_up"
+    assert go_next(screen("System", can_scroll_down=True, can_scroll_up=True))["action"] == "scroll_up"
+    assert go_next(screen("System", can_scroll_down=True))["action"] == "scroll"  # one more look
+    assert go_next(screen("System", can_scroll_up=True))["action"] == "point"
+
+
+def test_stops_suggesting_a_button_after_three_tries(models):
+    models["steps"] = [(button(1, "Help"), 0.95, "menu"), NOTHING_HERE] * 4
+    ask(screen("Help"))
+    for _ in range(5):
+        go_next(screen("Help"))
+    go_next(screen("Help"))
+    assert "Help" not in str(models["seen"][-1])
+
+
 def test_says_done_when_the_switch_flips(models):
     def dark(on):
         s = screen("Dark theme")
@@ -205,9 +233,9 @@ def test_falls_back_to_english_if_translation_fails(models, monkeypatch):
 
 
 def test_stops_after_too_many_steps(models):
-    models["steps"] = [NOTHING_HERE] * 20
+    models["steps"] = [NOTHING_HERE] * 30
     ask(screen("A"))
-    assert [go_next(screen("A"))["action"] for _ in range(12)][-1] == "stop"
+    assert [go_next(screen("A"))["action"] for _ in range(20)][-1] == "stop"
 
 
 def test_unknown_words_and_bad_screens(models):

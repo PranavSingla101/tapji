@@ -1,6 +1,7 @@
 """TapJi server. The phone sends what's on screen; this replies with one thing to point at."""
 
 import logging
+import os
 from collections import OrderedDict
 from dataclasses import dataclass, field
 
@@ -16,8 +17,9 @@ load_dotenv()
 log = logging.getLogger("tapji")
 app = FastAPI(title="TapJi")
 
-MAX_STEPS = 12
+MAX_STEPS = 20
 MIN_SURE = 0.5  # below this, look elsewhere instead of guessing
+SURE_ENOUGH_TO_STOP_LOOKING = 0.9  # needed while part of the list hasn't been seen
 MAX_SESSIONS = 200
 MAX_AUDIO = 3_000_000
 
@@ -74,6 +76,11 @@ class Session:
     steps: int = 0
     history: list[str] = field(default_factory=list)
     sent_to: str = ""  # the button last pointed at
+    arrived: bool = False  # on the page that button leads to
+    turned: bool = False  # reached the end of this list, now looking back up
+    looked_twice: bool = False  # a quick flick can fly past the right button, so look again once
+    pointed: dict[str, int] = field(default_factory=dict)  # how often each button was suggested
+    dead_ends: set[str] = field(default_factory=set)  # buttons that didn't help
     switch: tuple[str, bool] | None = None  # the switch just pointed at, and its state then
 
 
@@ -127,9 +134,14 @@ async def guide(s: Session, screen: Screen, items: list[dict]) -> dict:
             s.goal, s.switch = "", None
             return await reply(s, "done", await say_line(s, "done"))
 
+    if s.sent_to and s.sent_to.lower() == screen.app.lower():
+        s.arrived = True  # a page named after the button they were sent to is the right page
+
     where = "Phone home screen" if screen.home else screen.app or screen.package
-    target, sure, place = await sarvam.pick(s.goal, where, items)
-    if target and sure >= MIN_SURE:
+    look = where_to_look(s, screen)
+    target, sure, place = await sarvam.pick(
+        s.goal, where, [i for i in items if i["label"] not in s.dead_ends])
+    if target and sure >= (SURE_ENOUGH_TO_STOP_LOOKING if look else MIN_SURE):
         # Check it again in code: it must be on screen and usable.
         target = safety.find_target(items, target["id"], target["label"])
         if target and target["type"] == "slider":
@@ -140,24 +152,37 @@ async def guide(s: Session, screen: Screen, items: list[dict]) -> dict:
             s.goal = ""
             return await reply(s, "explain", say, target)
         if target:
-            s.switch = (target["label"], target["checked"]) if target["checked"] is not None else None
-            s.history.append(f"pointed at {target['label']}")
-            s.sent_to = target["label"]
+            label = target["label"]
+            s.switch = (label, target["checked"]) if target["checked"] is not None else None
+            s.history.append(f"pointed at {label}")
+            s.sent_to, s.arrived, s.turned, s.looked_twice = label, False, False, False
+            s.pointed[label] = s.pointed.get(label, 0) + 1
+            if s.pointed[label] >= 3:
+                s.dead_ends.add(label)  # last try
             # Never name a button by words they can't see.
-            say = await say_line(s, "point" if target["visible"] else "here", target["label"])
+            say = await say_line(s, "point" if target["visible"] else "here", label)
             return await reply(s, "point", say, target)
 
-    # A page named after the button they were sent to is the right page.
-    arrived = bool(s.sent_to) and s.sent_to.lower() == screen.app.lower()
-    if screen.home or arrived or place != "wrong":
-        if screen.can_scroll_down:
-            return await reply(s, "scroll", await say_line(s, "scroll"))
-        if screen.can_scroll_up:
-            return await reply(s, "scroll_up", await say_line(s, "scroll_up"))
+    if look and (screen.home or s.arrived or place != "wrong"):
+        s.looked_twice = s.looked_twice or (s.turned and look == "scroll")
+        s.turned = look == "scroll_up"
+        return await reply(s, look, await say_line(s, look))
     if not screen.home:
+        if s.arrived:
+            s.dead_ends.add(s.sent_to)
+        s.arrived = s.turned = s.looked_twice = False
         return await reply(s, "back", await say_line(s, "back"))
     s.goal = ""
     return await reply(s, "stop", await say_line(s, "lost"))
+
+
+def where_to_look(s: Session, screen: Screen) -> str | None:
+    """Down to the end of the list, back up, and down once more. None once that's all done."""
+    if screen.can_scroll_down and not s.turned:
+        return "scroll"
+    if screen.can_scroll_up and not (s.looked_twice and not s.turned):
+        return "scroll_up"
+    return "scroll" if screen.can_scroll_down and not s.looked_twice else None
 
 
 async def check_message(s: Session, items: list[dict]) -> dict:
@@ -194,6 +219,8 @@ async def ask(session: str = Form(), screen: str = Form(), text: str = Form(""),
         if len(clip) > MAX_AUDIO:
             raise HTTPException(413, "audio is too long")
         text, heard, sure = await sarvam.listen(clip)
+        if os.environ.get("TAPJI_DEBUG"):  # off unless you ask for it: this shows what people said
+            print(f"HEARD {heard} {sure:.2f} {text}", flush=True)
         # Keep the language during a task, so one short word can't switch it.
         if heard in LANGUAGES and sure >= 0.6 and not s.goal:
             s.language = heard
@@ -228,7 +255,7 @@ async def ask(session: str = Form(), screen: str = Form(), text: str = Form(""),
             {"goal": s.goal, "last_step": s.history[-1:], "question": text}, s.language)
         return await reply(s, "why", say)
 
-    s.goal, s.steps, s.history, s.switch, s.sent_to = text, 0, [], None, ""
+    s = sessions[session] = Session(language=s.language, goal=text)
     return await guide(s, seen, items)
 
 

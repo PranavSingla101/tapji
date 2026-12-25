@@ -49,13 +49,13 @@ def home():
     time.sleep(1.2)
 
 
-def follow(question, wrong_at=None, stop=lambda step: False):
+def follow(question, wrong_at=None, stop=lambda step: False, flick=False):
     """Follows TapJi until it finishes. Returns every step it gave."""
     adb("logcat", "-c")
     quoted = question.replace("'", "")
     shell(f"am broadcast -n app.tapji/.DebugAsk -a app.tapji.ASK --es text '{quoted}'")
     steps, last, slipped = [], time.time(), False
-    while len(steps) < 14 and time.time() - last < 8:
+    while len(steps) < 21 and time.time() - last < 8:
         lines = re.findall(r"STEP (.*)", adb("logcat", "-d", "-s", "TapJi:D"))
         if len(lines) <= len(steps):
             time.sleep(0.15)
@@ -71,7 +71,9 @@ def follow(question, wrong_at=None, stop=lambda step: False):
             x, y = map(int, spot.split(","))
             tap(f"{x},{y + wrong_at[1]}")
         elif action == "scroll":
-            shell("input swipe 500 1500 500 700 250")
+            # A real person often flicks hard and flies past the button they need.
+            shell("input swipe 500 1900 500 500 60; input swipe 500 1900 500 500 60" if flick and len(steps) == 2
+                  else "input swipe 500 1500 500 700 250")
         elif action == "scroll_up":
             shell("input swipe 500 900 500 1700 250")
         elif spot:
@@ -83,7 +85,7 @@ def brightness(n):
     shell("settings put system screen_brightness_mode 0; settings put system screen_brightness 200")
     home()
     before = setting("screen_brightness")
-    steps, slipped = follow(BRIGHT[n % 5], wrong_at=("Display & touch", -240) if n % 3 == 2 else None)
+    steps, slipped = follow(BRIGHT[n % 5], wrong_at=("Display & touch", -240) if n % 3 == 2 else None, flick=n % 3 == 1)
     if steps and steps[-1][0] == "explain" and steps[-1][2]:
         x, y = steps[-1][2].split(",")
         shell(f"input swipe {int(x) + 250} {y} 250 {y} 400")

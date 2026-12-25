@@ -1,0 +1,56 @@
+{
+ "package": "com.android.settings",
+ "app": "Location",
+ "can_scroll_down": false,
+ "can_scroll_up": true,
+ "items": [
+  {
+   "id": 1,
+   "label": "Location",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 2,
+   "label": "Safety & emergency",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 3,
+   "label": "Passwords, passkeys & accounts",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 4,
+   "label": "Digital Wellbeing & parental controls",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 5,
+   "label": "Google",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 6,
+   "label": "System",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 7,
+   "label": "About emulated device",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 8,
+   "label": "Tips & support",
+   "type": "button",
+   "clickable": true
+  }
+ ]
+}

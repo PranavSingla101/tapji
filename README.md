@@ -31,10 +31,10 @@ There's a clickable sketch in [screens.html](screens.html). Download it and open
 
 | Part | Status |
 |---|---|
-| Server | Works. Chooses the right next step in 22 of 25 cases, on ten screens saved from the emulator |
+| Server | Works. Chooses the right next step in 25 of 28 cases, on eleven screens from the emulator |
 | Android app | First version works: floating button, pointing finger, voice |
 
-On a virtual Pixel 8 with Android 15, a test script plays the parent: it asks in different words, presses only what TapJi points at, sometimes presses the wrong thing, and checks that the phone really changed. The questions are typed, not spoken.
+On a virtual Pixel 8 with Android 15, a test script plays the parent: it asks in different words, presses only what TapJi points at, sometimes presses the wrong thing, and checks that the phone really changed. Those questions are typed, not spoken. One person has also spoken to it in Hindi, and it understood every word.
 
 | Task | Result |
 |---|---|

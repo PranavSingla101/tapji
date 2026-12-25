@@ -78,7 +78,7 @@ function draw(k) {
   other.innerHTML = [
     phone(0, "They ask why", "A short answer, and the finger stays.", settings("Display") + say(t.whyA, t.whyQ)),
     phone(0, "They pressed Battery", "Never “wrong”. It carries on from here.", `<div class="bar"><span class="hit">←</span>Battery</div><div class="item">Battery usage</div><div class="item">Battery Saver</div><div class="item">Battery percentage</div>` + say(t.back)),
-    phone(0, "“Is this message real?”", "Red only for a likely scam.", `<div class="bar"><span>←</span>98123 45678</div><div class="sms">Bijli aaj raat kat jayegi. Turant is number par call karein.</div>` + say(t.realA, t.realQ, true)),
+    phone(0, "“Is this message real?”", "Red only for a likely scam.", `<div class="bar"><span>←</span>Unknown number</div><div class="sms">Bijli aaj raat kat jayegi. Turant is number par call karein.</div>` + say(t.realA, t.realQ, true)),
     phone(0, "Money: it stops here", "Shows the app. No amounts or PINs.", home("Paytm") + say(t.payA, t.payQ))
   ].join("");
   document.querySelectorAll(".langs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === k));

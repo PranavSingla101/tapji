@@ -4,7 +4,7 @@
 
 TapJi helps parents find their way around an Android phone in their own language. They say what's wrong, and a finger on the screen shows them what to press, one step at a time.
 
-> **Status: just started.** Nothing runs yet. This README describes what's being built for the Sarvam Year-End Hackathon, and the table below shows what works.
+> **Status: early.** The server is written and its own rules are tested, but it hasn't been run with a real Sarvam key yet. There's no Android app yet. This README describes what's being built for the Sarvam Year-End Hackathon.
 
 ## The problem
 
@@ -26,6 +26,13 @@ Most families have one person who answers these questions, usually over the phon
 There's a clickable sketch in [screens.html](screens.html). Download it and open it in a browser.
 
 ## What works so far
+
+| Part | Status |
+|---|---|
+| Server | Written. Tested with stand-ins for the Sarvam models |
+| Android app | Not started |
+
+None of these work on a phone yet:
 
 | Task | Status |
 |---|---|
@@ -58,7 +65,39 @@ While it's helping, TapJi sends your recorded question and the text on the scree
 
 ## Set it up
 
-Setup steps will go here once the first version runs. You'll need a Sarvam API key, Python and Android Studio.
+This sets up the server. The Android app will be added here when it exists.
+
+You need Python 3.10 or newer and a [Sarvam API key](https://indus.sarvam.ai/key-management).
+
+```bash
+git clone https://github.com/PranavSingla101/tapji.git
+cd tapji
+python3 -m venv server/.venv
+server/.venv/bin/pip install -r server/requirements.txt
+cp server/.env.example server/.env
+```
+
+Put your key in `server/.env`, then:
+
+```bash
+# Check TapJi's own rules. Needs no key
+server/.venv/bin/python -m pytest tests
+
+# Make one real call to each Sarvam model
+server/.venv/bin/python tests/try_live.py
+
+# Start the server
+cd server && .venv/bin/uvicorn app:app --port 8000
+```
+
+With the server running, ask it something without a phone:
+
+```bash
+curl localhost:8000/ask -F session=test -F language=hi-IN -F "text=स्क्रीन बहुत तेज़ चमक रही है" \
+  -F 'screen={"package":"com.android.settings","items":[{"id":1,"label":"Battery","clickable":true},{"id":2,"label":"Display","clickable":true}]}'
+```
+
+It should reply with `"action": "point"` and the label `Display`.
 
 ## More
 

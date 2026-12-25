@@ -1,6 +1,6 @@
 # TapJi build plan
 
-Written 25 December 2026. Nothing is built yet, and I haven't called any Sarvam API.
+Written 25 December 2026, before any code. See the [README](README.md) for what works now.
 
 What the app does is in [IDEA.md](IDEA.md). How it looks is in [screens.html](screens.html).
 

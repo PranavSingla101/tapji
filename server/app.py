@@ -10,7 +10,7 @@ from pydantic import BaseModel, ValidationError
 
 import safety
 import sarvam
-from lines import LANGUAGES, line
+from lines import LANGUAGES, LINES, line
 
 load_dotenv()
 log = logging.getLogger("tapji")
@@ -91,10 +91,16 @@ async def reply(s: Session, action: str, say: str, target: dict | None = None, *
 
 
 async def say_line(s: Session, key: str, label: str = "") -> str:
-    """A written line, or one from the model when this language has none yet."""
-    return line(s.language, key, label) or await sarvam.write(
-        "Say the same thing as the English line, keeping any button name as it is.",
-        {"english_line": line("en-IN", key, label)}, s.language)
+    """The hand-written line, or a translation of the English one."""
+    text = line(s.language, key, label)
+    if text:
+        return text
+    try:
+        text = await sarvam.translate_line(LINES["en-IN"][key], s.language)
+    except Exception:
+        log.exception("Translation failed, using English")
+        text = None
+    return (text or LINES["en-IN"][key]).replace("{label}", label)
 
 
 def blocked() -> dict:

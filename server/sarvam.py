@@ -1,4 +1,4 @@
-"""The four Sarvam models TapJi uses, one function each."""
+"""The Sarvam models TapJi uses, one function each."""
 
 import json
 import os
@@ -9,6 +9,7 @@ from sarvamai import AsyncSarvamAI
 from lines import LANGUAGES, VOICES
 
 _audio_cache: dict[tuple[str, str], str] = {}
+_line_cache: dict[tuple[str, str], str] = {}
 
 
 @lru_cache
@@ -68,6 +69,24 @@ async def write(task: str, facts: dict, language: str) -> str:
         ],
     )
     return (r.choices[0].message.content or "").strip()
+
+
+async def translate_line(english: str, language: str) -> str | None:
+    """Sarvam Translate: a short English line in their language, keeping {label} in place.
+
+    The button name is swapped for [1] first, so it is never translated.
+    """
+    key = (language, english)
+    if key not in _line_cache:
+        r = await client().text.translate(
+            input=english.replace("{label}", "[1]"), source_language_code="en-IN",
+            target_language_code=language, model="sarvam-translate:v1", mode="formal",
+        )
+        text = r.translated_text.strip()
+        if not text or text.count("[1]") != english.count("{label}"):
+            return None
+        _line_cache[key] = text.replace("[1]", "{label}")
+    return _line_cache[key]
 
 
 async def speak(text: str, language: str) -> str:

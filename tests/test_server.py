@@ -123,6 +123,28 @@ def test_a_short_word_does_not_switch_language_mid_task(models):
     assert ask(screen("A"), "", **clip)["language"] == "pa-IN"
 
 
+def test_other_languages_are_translated_without_changing_the_button_name(models, monkeypatch):
+    sent = []
+
+    async def translate_line(english, language):
+        sent.append(english)
+        return "{label} টিপুন।"
+
+    monkeypatch.setattr(sarvam, "translate_line", translate_line)
+    models["steps"] = [("point", {"id": 1, "label": "Display"}, 0.9)]
+    assert ask(screen("Display"), language="bn-IN")["say"] == "Display টিপুন।"
+    assert sent == ["Press {label}."]
+
+
+def test_falls_back_to_english_if_translation_fails(models, monkeypatch):
+    async def broken(*_):
+        raise RuntimeError
+
+    monkeypatch.setattr(sarvam, "translate_line", broken)
+    models["steps"] = [("point", {"id": 1, "label": "Display"}, 0.9)]
+    assert ask(screen("Display"), language="ta-IN")["say"] == "Press Display."
+
+
 def test_stops_after_too_many_steps(models):
     models["steps"] = [("scroll", None, 0.9)] * 20
     ask(screen("A"))

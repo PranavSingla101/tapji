@@ -49,9 +49,10 @@ None of these work on a phone yet:
 | **Saaras v4** | Hears the problem and recognises the language |
 | **Sarvam Prism** | Works out what kind of help they want, picks the next button from what's on screen, and judges suspicious messages |
 | **Sarvam 105B** | Explains things in their language: why a step matters, how to use the last control, and what's wrong with a message |
+| **Sarvam Translate** | Puts the short steps into the other eight languages. Hindi, Punjabi and English are written by hand |
 | **Bulbul v4 Flash** | Speaks each step in their language |
 
-The aim is to support the 10 Indian languages that all four models cover, plus English, starting with Hindi and Punjabi. Each one will be listed here once it's been tested.
+It can reply in 10 Indian languages, plus English: Hindi, Punjabi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Tamil and Telugu. Native speakers haven't checked the wording yet.
 
 ## What it won't do
 
@@ -88,6 +89,9 @@ server/.venv/bin/python tests/try_live.py
 
 # See how often it picks the right button
 server/.venv/bin/python tests/button_test.py
+
+# Try one step in all 11 languages
+server/.venv/bin/python tests/try_languages.py
 
 # Start the server
 cd server && .venv/bin/uvicorn app:app --port 8000

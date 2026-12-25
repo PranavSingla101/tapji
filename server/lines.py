@@ -1,7 +1,7 @@
 """Short spoken lines, kept as templates so every step stays short and checkable.
 
-Only Hindi, Punjabi and English have written lines so far. For other languages
-the model writes the step itself.
+Hindi, Punjabi and English are written by hand. Sarvam Translate makes the others
+from the English line.
 """
 
 LINES = {

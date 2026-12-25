@@ -1,0 +1,139 @@
+{
+ "package": "com.android.settings",
+ "app": "Display size and text",
+ "can_scroll_down": true,
+ "items": [
+  {
+   "id": 1,
+   "label": "Display size and text",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 2,
+   "label": "Navigate up",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 3,
+   "label": "Preview",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 4,
+   "label": "Preview",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 5,
+   "label": "Camera",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 6,
+   "label": "Chrome",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 7,
+   "label": "Drive",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 8,
+   "label": "Maps",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 9,
+   "label": "Play Store",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 10,
+   "label": "Settings",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 11,
+   "label": "Font size",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 12,
+   "label": "Make text bigger or smaller",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 13,
+   "label": "Make smaller",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 14,
+   "label": "Font size",
+   "type": "slider",
+   "clickable": false
+  },
+  {
+   "id": 15,
+   "label": "Make larger",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 16,
+   "label": "Display size",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 17,
+   "label": "Make everything bigger or smaller",
+   "type": "text",
+   "clickable": false
+  },
+  {
+   "id": 18,
+   "label": "Make smaller",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 19,
+   "label": "Display size",
+   "type": "slider",
+   "clickable": false
+  },
+  {
+   "id": 20,
+   "label": "Make larger",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 21,
+   "label": "Bold text",
+   "type": "button",
+   "clickable": true
+  },
+  {
+   "id": 22,
+   "label": "High contrast text",
+   "type": "button",
+   "clickable": true
+  }
+ ]
+}

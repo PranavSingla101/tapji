@@ -48,9 +48,11 @@ async def pick(goal: str, app: str, items: list[dict]) -> tuple[dict | None, flo
     Returns the button or control to use (None if nothing here helps), how sure it is, and
     whether this screen is a general "menu", the "right" page or the "wrong" one.
     """
-    options, targets = {}, {}
+    options, targets, named = {}, {}, set()
     for item in items:
         label = item["label"]
+        if (label, item["type"]) in named:
+            continue  # the same app is often listed twice, which would split the vote
         if item["type"] == "slider":
             key = f"use_{item['id']}"
             options[key] = f"Adjusting '{label}' on this screen directly does what they want"
@@ -60,6 +62,7 @@ async def pick(goal: str, app: str, items: list[dict]) -> tuple[dict | None, flo
         else:
             continue
         targets[key] = item
+        named.add((label, item["type"]))
     options["none"] = "None of the buttons on this screen lead to the goal"
 
     r = await client().decisions.create(
@@ -75,7 +78,12 @@ async def pick(goal: str, app: str, items: list[dict]) -> tuple[dict | None, flo
         },
     )
     best = r.answers["next"]
-    return targets.get(best.choice), best.probabilities[best.choice], r.answers["place"].choice
+    sure, nothing = best.probabilities[best.choice], best.probabilities["none"]
+    # Several buttons can be equally right, such as a slider and its plus button. If it's clear
+    # that something here helps, the best of them will do.
+    if best.choice != "none" and nothing <= 0.2 and sure >= 0.25:
+        sure = 1 - nothing
+    return targets.get(best.choice), sure, r.answers["place"].choice
 
 
 async def write(task: str, facts: dict, language: str) -> str:

@@ -14,7 +14,7 @@ LINES = {
         "repeat": "फिर से बोलिए।",
         "lost": "मुझे सही बटन नहीं मिल रहा।",
         "stop": "ठीक है।",
-        "money": "पैसे {label} से भेजते हैं। इसके आगे घरवालों से पूछिए।",
+        "money": "पैसे {label} से भेजते हैं।",
         "no_money_app": "मुझे यहाँ पैसे भेजने वाला ऐप नहीं दिख रहा। घरवालों से पूछिए।",
     },
     "pa-IN": {
@@ -26,7 +26,7 @@ LINES = {
         "repeat": "ਫਿਰ ਤੋਂ ਬੋਲੋ।",
         "lost": "ਮੈਨੂੰ ਸਹੀ ਬਟਨ ਨਹੀਂ ਮਿਲ ਰਿਹਾ।",
         "stop": "ਠੀਕ ਹੈ।",
-        "money": "ਪੈਸੇ {label} ਨਾਲ ਭੇਜਦੇ ਹਨ। ਇਸ ਤੋਂ ਅੱਗੇ ਘਰਦਿਆਂ ਤੋਂ ਪੁੱਛੋ।",
+        "money": "ਪੈਸੇ {label} ਨਾਲ ਭੇਜਦੇ ਹਨ।",
         "no_money_app": "ਮੈਨੂੰ ਇੱਥੇ ਪੈਸੇ ਭੇਜਣ ਵਾਲਾ ਐਪ ਨਹੀਂ ਦਿਖ ਰਿਹਾ। ਘਰਦਿਆਂ ਤੋਂ ਪੁੱਛੋ।",
     },
     "en-IN": {
@@ -38,7 +38,7 @@ LINES = {
         "repeat": "Please say that again.",
         "lost": "I can't find the right button.",
         "stop": "Okay.",
-        "money": "{label} is the app for sending money. For the rest, ask your family.",
+        "money": "{label} is the app for sending money.",
         "no_money_app": "I can't see an app for sending money here. Ask your family.",
     },
 }

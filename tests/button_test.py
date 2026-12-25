@@ -32,6 +32,7 @@ CASES = [
     ("display", SMALL, ["Display size and text"]),
     ("settings-top", WIFI, ["Network & internet"]), ("settings-mid", WIFI, ["scroll", "scroll_up", "back"]),
     ("home", WIFI, ["scroll"]), ("settings-top", FULL, ["Storage"]), ("storage", FULL, ["Free up space"]),
+    ("text-size", SMALL, ["explain", "Make larger"]), ("text-size", BRIGHT, ["back"]),
     ("home", CALL, ["Phone"]), ("apps", CALL, ["back"]),
 ]
 

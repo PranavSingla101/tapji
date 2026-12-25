@@ -33,7 +33,8 @@ VERDICTS = {
     "likely_scam": "Shows clear signs of a scam: threats, urgency, prizes, strange links or "
                    "numbers, or asks for a code, PIN or money",
     "not_sure": "Has something unusual, but not enough to call it a scam",
-    "no_warning_signs": "An ordinary message with no signs of a scam",
+    "no_warning_signs": "An ordinary message, such as family news, a reminder, an appointment or a "
+                        "delivery update, with nothing asked for",
 }
 VERDICT_TASK = {
     "likely_scam": "Say this looks like a scam, give the main warning sign, and say not to reply, call or click.",
@@ -71,6 +72,7 @@ class Session:
     goal: str = ""
     steps: int = 0
     history: list[str] = field(default_factory=list)
+    sent_to: str = ""  # the button last pointed at
     switch: tuple[str, bool] | None = None  # the switch just pointed at, and its state then
 
 
@@ -139,9 +141,12 @@ async def guide(s: Session, screen: Screen, items: list[dict]) -> dict:
         if target:
             s.switch = (target["label"], target["checked"]) if target["checked"] is not None else None
             s.history.append(f"pointed at {target['label']}")
+            s.sent_to = target["label"]
             return await reply(s, "point", await say_line(s, "point", target["label"]), target)
 
-    if screen.home or place != "wrong":
+    # A page named after the button they were sent to is the right page.
+    arrived = bool(s.sent_to) and s.sent_to.lower() == screen.app.lower()
+    if screen.home or arrived or place != "wrong":
         if screen.can_scroll_down:
             return await reply(s, "scroll", await say_line(s, "scroll"))
         if screen.can_scroll_up:
@@ -155,7 +160,9 @@ async def guide(s: Session, screen: Screen, items: list[dict]) -> dict:
 async def check_message(s: Session, items: list[dict]) -> dict:
     text = [i["label"] for i in items]
     verdict, sure = await sarvam.decide(
-        {"text_on_screen": text}, "Is the message on this phone screen a scam?", VERDICTS)
+        {"text_on_screen": text}, 
+        "This is a phone screen with a message conversation open. Judge only the message someone sent, "
+        "not the app's own buttons. Is it a scam?", VERDICTS)
     if verdict == "no_warning_signs" and sure < 0.7:
         verdict = "not_sure"
     say = await sarvam.write(VERDICT_TASK[verdict], {"text_on_screen": text}, s.language)
@@ -218,7 +225,7 @@ async def ask(session: str = Form(), screen: str = Form(), text: str = Form(""),
             {"goal": s.goal, "last_step": s.history[-1:], "question": text}, s.language)
         return await reply(s, "why", say)
 
-    s.goal, s.steps, s.history, s.switch = text, 0, [], None
+    s.goal, s.steps, s.history, s.switch, s.sent_to = text, 0, [], None, ""
     return await guide(s, seen, items)
 
 

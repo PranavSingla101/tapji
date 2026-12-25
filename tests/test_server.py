@@ -1,5 +1,6 @@
 """Checks TapJi's own rules with the Sarvam models replaced by stand-ins. Needs no API key."""
 
+import asyncio
 import json
 import sys
 from pathlib import Path
@@ -100,6 +101,12 @@ def test_goes_back_from_a_wrong_page_even_if_it_scrolls(models):
     assert ask(screen("Battery Saver", can_scroll_down=True))["action"] == "back"
 
 
+def test_trusts_the_page_it_sent_them_to(models):
+    models["steps"] = [(button(1, "Display"), 0.9, "menu"), NOTHING_HERE]
+    ask(screen("Display"))
+    assert go_next(screen("Dark theme", app="Display", can_scroll_down=True))["action"] == "scroll"
+
+
 def test_says_done_when_the_switch_flips(models):
     def dark(on):
         s = screen("Dark theme")
@@ -116,6 +123,20 @@ def test_payment_apps_are_never_read(models):
     pay = screen("Balance", package="net.one97.paytm")
     assert ask(pay)["action"] == "blocked" and go_next(pay)["action"] == "blocked"
     assert models["seen"] == []
+
+
+def test_an_app_listed_twice_is_offered_once(monkeypatch):
+    asked = {}
+
+    class Decisions:
+        async def create(self, questions, **_):
+            asked.update(questions["next"]["criteria"])
+            answer = type("A", (), {"choice": "press_1", "probabilities": {"press_1": 0.9, "none": 0.1}})
+            return type("R", (), {"answers": {"next": answer, "place": answer}})
+
+    monkeypatch.setattr(sarvam, "client", lambda: type("C", (), {"decisions": Decisions()}))
+    target, *_ = asyncio.run(sarvam.pick("goal", "home", [button(1, "Settings"), button(2, "Settings")]))
+    assert target["id"] == 1 and list(asked) == ["press_1", "none"]
 
 
 def test_codes_and_passwords_never_reach_a_model(models):

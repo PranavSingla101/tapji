@@ -4,7 +4,9 @@
 
 TapJi helps parents find their way around an Android phone in their own language. They say what's wrong, and a finger on the screen shows them what to press, one step at a time.
 
-> **Status: early.** The server works with the real Sarvam models on screens saved from a virtual phone. There's no Android app yet, so nothing runs on a phone. This README describes what's being built for the Sarvam Year-End Hackathon.
+![TapJi pointing at Brightness level, recovering from a wrong press, and warning about a scam message](docs/on-phone.png)
+
+> **Status: early, and working on a virtual phone.** The app and server run together on an Android 15 emulator. It hasn't been tried on a real phone or with a real parent. Built for the Sarvam Year-End Hackathon.
 
 ## The problem
 
@@ -29,17 +31,18 @@ There's a clickable sketch in [screens.html](screens.html). Download it and open
 
 | Part | Status |
 |---|---|
-| Server | Works. Chooses the right next step in 21 of 23 cases, on nine screens saved from a virtual Pixel 8 |
-| Android app | Not started |
+| Server | Works. Chooses the right next step in 22 of 25 cases, on ten screens saved from the emulator |
+| Android app | First version works: floating button, pointing finger, voice |
 
-None of these work on a phone yet:
+Tried on a virtual Pixel 8 with Android 15, a few times each:
 
 | Task | Status |
 |---|---|
-| Change the brightness | Not started |
+| Change the brightness | Works, including after a wrong press |
+| Make the text bigger | Works |
 | Call someone | Not started |
-| Find the app that sends money | Not started |
-| Check whether a message looks like a scam | Not started |
+| Find the app that sends money | Built, not tried with a payment app installed |
+| Check whether a message looks like a scam | Works. In a separate test of 20 made-up messages, it flagged all 10 scams and none of the normal ones |
 | Send a photo on WhatsApp | Not started |
 
 ## Built on Sarvam
@@ -66,9 +69,9 @@ While it's helping, TapJi sends your recorded question and the text on the scree
 
 ## Set it up
 
-This sets up the server. The Android app will be added here when it exists.
+You need Python 3.10 or newer, a [Sarvam API key](https://indus.sarvam.ai/key-management), and Android Studio with an emulator running Android 11 or newer.
 
-You need Python 3.10 or newer and a [Sarvam API key](https://indus.sarvam.ai/key-management).
+### 1. The server
 
 ```bash
 git clone https://github.com/PranavSingla101/tapji.git
@@ -90,6 +93,9 @@ server/.venv/bin/python tests/try_live.py
 # See how often it picks the right button
 server/.venv/bin/python tests/button_test.py
 
+# See how well it spots scams
+server/.venv/bin/python tests/message_test.py
+
 # Try one step in all 11 languages
 server/.venv/bin/python tests/try_languages.py
 
@@ -105,6 +111,30 @@ curl localhost:8000/ask -F session=test -F language=hi-IN -F "text=स्क्�
 ```
 
 It should reply with `"action": "point"` and the label `Display`.
+
+### 2. The app
+
+Keep the server running and start an emulator. Open the `android` folder in Android Studio and press Run, or use the command line:
+
+```bash
+cd android && ./gradlew installDebug
+```
+
+The command line needs Java 17 or newer, and `ANDROID_HOME` set to your Android SDK folder.
+
+Then, on the phone:
+
+1. Open TapJi and turn on the microphone.
+2. Turn on "Reading the screen": find TapJi in the list and switch it on. Android shows a warning first.
+3. Go to any screen, tap the round button and say what you need.
+
+To speak to the emulator, open its Extended controls, choose Microphone, and turn on the host microphone. To test without speaking:
+
+```bash
+adb shell "am broadcast -n app.tapji/.DebugAsk -a app.tapji.ASK --es text 'the screen is too bright'"
+```
+
+For a real phone connected by USB, run `adb reverse tcp:8000 tcp:8000`, then install with `./gradlew installDebug -PtapjiServer=http://localhost:8000`. This hasn't been tried yet.
 
 ## More
 

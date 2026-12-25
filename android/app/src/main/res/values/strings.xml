@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="service_description">Shows you what to press, one step at a time, in your language. After you tap the TapJi button, it reads the words on the screen and sends them, with your question, to the TapJi server to find the next step. It never presses anything, and it hides in bank and payment apps.</string>
+</resources>

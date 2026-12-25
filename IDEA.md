@@ -129,12 +129,13 @@ Checked on 25 December 2026, with the real Sarvam models.
 
 | Question | Answer |
 |---|---|
-| Does it pick the right button? | 21 of 23 cases, on nine screens saved from a virtual Pixel 8 with Android 15. Both misses were on the "All apps" page |
-| Does a full task work? | Yes on typed screens: brightness in Hindi, with a wrong press and a "why?" |
-| Does it work on real phone screens? | One step at a time, yes, including when to scroll. A full task on a phone hasn't been tried |
-| How fast is it? | 0.1 to 1.4 seconds per reply on the server |
+| Does it pick the right button? | 22 of 25 cases, on ten screens saved from a virtual Pixel 8 with Android 15. Two of the three misses were on the "All apps" page |
+| Does a full task work on a phone? | Yes, on the virtual phone: brightness in Hindi, including a wrong press, and bigger text in Punjabi. The questions were typed, not spoken |
+| Does it spot scams? | 10 of 10 made-up scams flagged. Of 10 normal messages, 9 were fine and 1 was "not sure" |
+| Does the microphone work over other apps? | It records. Speaking to it hasn't been tried |
+| How fast is it? | About 1 to 2 seconds from a press to the next pointer |
 | Does each language work? | One step, spoken by a computer-made voice, worked in all 11 |
-| Is there an app? | Not yet |
+| Is there an app? | A first version, on the virtual phone only |
 
 **Not tested at all:** real voices, older speakers, noisy rooms, or an actual parent.
 

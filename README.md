@@ -4,7 +4,7 @@
 
 TapJi helps parents find their way around an Android phone in their own language. They say what's wrong, and a finger on the screen shows them what to press, one step at a time.
 
-> **Status: early.** The server is written and its own rules are tested, but it hasn't been run with a real Sarvam key yet. There's no Android app yet. This README describes what's being built for the Sarvam Year-End Hackathon.
+> **Status: early.** The server works with the real Sarvam models on typed-in example screens. There's no Android app yet, so nothing runs on a phone. This README describes what's being built for the Sarvam Year-End Hackathon.
 
 ## The problem
 
@@ -29,7 +29,7 @@ There's a clickable sketch in [screens.html](screens.html). Download it and open
 
 | Part | Status |
 |---|---|
-| Server | Written. Tested with stand-ins for the Sarvam models |
+| Server | Works. Picks the right next button on 14 of 15 example screens, which were typed by hand |
 | Android app | Not started |
 
 None of these work on a phone yet:
@@ -47,8 +47,8 @@ None of these work on a phone yet:
 | Model | What it does in TapJi |
 |---|---|
 | **Saaras v4** | Hears the problem and recognises the language |
-| **Sarvam Prism** | Works out what kind of help they want, and judges suspicious messages |
-| **Sarvam 105B** | Reads the list of what's on screen and picks the next button. Also explains why |
+| **Sarvam Prism** | Works out what kind of help they want, picks the next button from what's on screen, and judges suspicious messages |
+| **Sarvam 105B** | Explains things in their language: why a step matters, how to use the last control, and what's wrong with a message |
 | **Bulbul v4 Flash** | Speaks each step in their language |
 
 The aim is to support the 10 Indian languages that all four models cover, plus English, starting with Hindi and Punjabi. Each one will be listed here once it's been tested.
@@ -85,6 +85,9 @@ server/.venv/bin/python -m pytest tests
 
 # Make one real call to each Sarvam model
 server/.venv/bin/python tests/try_live.py
+
+# See how often it picks the right button
+server/.venv/bin/python tests/button_test.py
 
 # Start the server
 cd server && .venv/bin/uvicorn app:app --port 8000

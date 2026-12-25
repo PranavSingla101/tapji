@@ -16,7 +16,7 @@ load_dotenv(SERVER / ".env")
 import sarvam  # noqa: E402
 from app import REQUESTS  # noqa: E402
 
-ITEMS = [{"id": n, "label": label, "clickable": True}
+ITEMS = [{"id": n, "label": label, "type": "button", "clickable": True}
          for n, label in enumerate(["Network & internet", "Apps", "Battery", "Display", "Sound"], 1)]
 
 
@@ -28,9 +28,11 @@ async def main():
     print("Saaras:", text, language, sure)
     kind = await sarvam.decide({"person_said": text}, "What does this person want?", REQUESTS)
     print("Prism:", kind)
-    step = await sarvam.choose_step(text, "Settings", ITEMS, [], "hi-IN")
-    print("105B:", step)
-    ok = language == "hi-IN" and kind[0] == "guide" and step.get("label") == "Display"
+    _, target, sure = await sarvam.pick(text, "Settings", ITEMS)
+    print("Prism, next button:", target, sure)
+    why = await sarvam.write("Explain why they should press Display.", {"goal": text}, "hi-IN")
+    print("105B:", why)
+    ok = language == "hi-IN" and kind[0] == "guide" and target and target["label"] == "Display" and why
     print("All four worked" if ok else "Something was not as expected")
     return 0 if ok else 1
 

@@ -27,7 +27,7 @@ def models(monkeypatch):
         m["seen"].append(state)
         return m["kind"]
 
-    async def choose_step(goal, app, items, history, language):
+    async def pick(goal, app, items):
         m["seen"].append(items)
         return m["steps"].pop(0)
 
@@ -41,7 +41,7 @@ def models(monkeypatch):
     async def listen(audio):
         return m["heard"]
 
-    for f in (decide, choose_step, write, speak, listen):
+    for f in (decide, pick, write, speak, listen):
         monkeypatch.setattr(sarvam, f.__name__, f)
     tapji.sessions.clear()
     return m
@@ -62,19 +62,23 @@ def go_next(where):
 
 
 def test_points_then_recovers_from_a_wrong_press_then_explains(models):
-    models["steps"] = [{"action": "point", "id": 2, "label": "Display"}, {"action": "back"},
-                       {"action": "explain", "say": "Slide it"}]
+    models["steps"] = [("point", {"id": 2, "label": "Display"}, 0.9), ("back", None, 0.5), ("explain", None, 0.9)]
     first = ask(screen("Battery", "Display"))
     assert first["target"] == {"id": 2, "label": "Display"} and first["say"] == "Display दबाइए।"
     assert go_next(screen("Battery Saver"))["action"] == "back"
-    assert go_next(screen("Brightness"))["say"] == "Slide it"
+    assert go_next(screen("Brightness"))["action"] == "explain"
 
 
 def test_never_points_at_something_that_is_not_there(models):
-    models["steps"] = [{"action": "point", "id": 9, "label": "Display"},
-                       {"action": "point", "id": 1, "label": "Display"}]
-    r = ask(screen("Battery"))
-    assert r["action"] == "stop" and r["target"] is None
+    models["steps"] = [("point", {"id": 9, "label": "Display"}, 0.9), ("point", {"id": 1, "label": "Display"}, 0.9)]
+    for _ in range(2):
+        r = ask(screen("Battery"))
+        assert r["action"] == "stop" and r["target"] is None
+
+
+def test_says_it_is_lost_instead_of_guessing(models):
+    models["steps"] = [("point", {"id": 1, "label": "Battery"}, 0.2)]
+    assert ask(screen("Battery"))["action"] == "stop"
 
 
 def test_payment_apps_are_never_read(models):
@@ -84,7 +88,7 @@ def test_payment_apps_are_never_read(models):
 
 
 def test_codes_and_passwords_never_reach_a_model(models):
-    models["steps"] = [{"action": "lost"}]
+    models["steps"] = [("back", None, 0.9)]
     where = screen("Your OTP is 482913")
     where["items"].append({"id": 2, "label": "hunter2", "clickable": True, "password": True})
     ask(where)
@@ -112,7 +116,7 @@ def test_an_unsure_all_clear_becomes_not_sure(models, monkeypatch):
 
 def test_a_short_word_does_not_switch_language_mid_task(models):
     clip = {"files": {"audio": ("q.wav", b"x")}}
-    models["steps"] = [{"action": "scroll"}]
+    models["steps"] = [("scroll", None, 0.9)]
     models["heard"] = ("ਸਕ੍ਰੀਨ", "pa-IN", 0.95)
     assert ask(screen("A"), "", **clip)["language"] == "pa-IN"
     models["kind"], models["heard"] = ("why", 0.9), ("haan", "hi-IN", 0.95)
@@ -120,7 +124,7 @@ def test_a_short_word_does_not_switch_language_mid_task(models):
 
 
 def test_stops_after_too_many_steps(models):
-    models["steps"] = [{"action": "scroll"}] * 20
+    models["steps"] = [("scroll", None, 0.9)] * 20
     ask(screen("A"))
     assert [go_next(screen("A"))["action"] for _ in range(12)][-1] == "stop"
 

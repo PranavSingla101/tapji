@@ -17,6 +17,7 @@ log = logging.getLogger("tapji")
 app = FastAPI(title="TapJi")
 
 MAX_STEPS = 12
+MIN_SURE = 0.35  # below this, say "I can't find it" instead of guessing
 MAX_SESSIONS = 200
 MAX_AUDIO = 3_000_000
 
@@ -106,22 +107,24 @@ async def guide(s: Session, screen: Screen, items: list[dict]) -> dict:
         return await reply(s, "stop", await say_line(s, "lost"))
     s.steps += 1
 
-    for _ in range(2):  # one retry if the model names something that isn't there
-        step = await sarvam.choose_step(s.goal, screen.app or screen.package, items, s.history, s.language)
-        action = step.get("action")
-        if action == "point":
-            target = safety.find_target(items, step.get("id"), step.get("label"))
-            if target:
-                s.history.append(f"pointed at {target['label']}")
-                return await reply(s, "point", await say_line(s, "point", target["label"]), target)
-        elif action in ("back", "scroll"):
+    where = screen.app or screen.package
+    action, target, sure = await sarvam.pick(s.goal, where, items)
+    if target:  # check it again in code: it must be on screen and pressable
+        target = safety.find_target(items, target["id"], target["label"])
+    if sure >= MIN_SURE:
+        if target:
+            s.history.append(f"pointed at {target['label']}")
+            return await reply(s, "point", await say_line(s, "point", target["label"]), target)
+        if action in ("back", "scroll"):
             s.history.append(action)
             return await reply(s, action, await say_line(s, action))
-        elif action == "explain" and step.get("say"):
+        if action == "explain":
+            say = await sarvam.write(
+                "They have reached the control they need. Say how to use it to reach their goal. "
+                "On a slider, left is less and right is more.",
+                {"goal": s.goal, "screen": where, "controls": [i["label"] for i in items]}, s.language)
             s.goal = ""
-            return await reply(s, "explain", step["say"])
-        elif action == "lost":
-            break
+            return await reply(s, "explain", say)
     s.goal = ""
     return await reply(s, "stop", await say_line(s, "lost"))
 

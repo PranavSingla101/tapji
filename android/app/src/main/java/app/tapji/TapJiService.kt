@@ -17,7 +17,9 @@ import android.view.WindowManager.LayoutParams
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import org.json.JSONObject
 import java.util.concurrent.Executors
+import kotlin.math.abs
 
 /**
  * The loop: read the screen, ask what's next, point, wait for the parent to press.
@@ -27,9 +29,11 @@ import java.util.concurrent.Executors
 class TapJiService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
+    private val voice = Executors.newSingleThreadExecutor()
     private val server = Server(BuildConfig.SERVER)
     private val recorder = Recorder()
     private val speaker = Speaker()
+    private val memory = ListMemory()
 
     private lateinit var windowManager: WindowManager
     private lateinit var reader: ScreenReader
@@ -45,7 +49,13 @@ class TapJiService : AccessibilityService() {
     private var guiding = false
     private var busy = false
     private var seen = ""
-    private var pointingAt: String? = null
+    private var pointingAt: Item? = null
+    private var pointingPage = ""
+    private var watching: Reply? = null
+    private var lastGlance = 0L
+    private var lastSpot = -1
+    private var loading = ""
+    private var lastTask = 0L
     private var language = "hi-IN"
     private var firstChange = 0L
 
@@ -128,8 +138,13 @@ class TapJiService : AccessibilityService() {
     /** Sends a question. Text stands in for speech in debug builds. */
     fun ask(audio: ByteArray?, text: String, tries: Int = 0) {
         val screen = readScreen() ?: return lookAgain(tries, ::finishTurn) { ask(audio, text, tries + 1) }
+        if (System.currentTimeMillis() - lastTask > FORGET_MS) {
+            memory.clear()
+            server.startOver()
+        }
+        val inTask = guiding
         if (BuildConfig.DEBUG) Log.d(TAG, "SEES ${screen.pkg} ${screen.items.map { "${it.type}:${it.label}" }}")
-        send(screen) { server.ask(screen, audio, text) }
+        send(screen) { server.ask(it, audio, text, inTask) }
     }
 
     // ---- The loop ----
@@ -143,10 +158,14 @@ class TapJiService : AccessibilityService() {
 
     private fun finishTurn() { busy = false; setMode(MicButton.Mode.READY) }
 
-    private fun send(screen: Screen, request: () -> Reply) {
+    private fun send(screen: Screen, request: (JSONObject) -> Reply) {
         val mine = begin(MicButton.Mode.THINKING)
+        lastTask = System.currentTimeMillis()
+        watching = null
+        remember(screen)
+        val json = screen.toJson(memory.recall(screen.page, screen.items.map { it.label }.toSet()))
         io.execute {
-            val reply = runCatching(request).onFailure { Log.w(TAG, "Request failed", it) }.getOrNull()
+            val reply = runCatching { request(json) }.onFailure { Log.w(TAG, "Request failed", it) }.getOrNull()
             main.post {
                 if (mine != turn) return@post
                 finishTurn()
@@ -158,21 +177,27 @@ class TapJiService : AccessibilityService() {
     private fun act(reply: Reply, asked: Screen, tries: Int = 0) {
         reply.language?.let { language = it }
         val now = readScreen() ?: return lookAgain(tries, { stopGuiding() }) { act(reply, asked, tries + 1) }
-        val guidingAction = reply.action in setOf("point", "back", "scroll", "scroll_up") && !reply.final
+        val goesOn = reply.action in setOf("point", "back", "home", "scroll", "scroll_up") && !reply.final
+        val item = reply.target?.let(now::find)
 
         // They moved on while TapJi was thinking, so look again instead of pointing at an old screen.
-        if (guidingAction && now.signature != asked.signature) { guiding = true; return send(now) { server.next(now) } }
+        val stillThere = item != null && now.page == asked.page
+        if (goesOn && now.signature != asked.signature && !stillThere) {
+            guiding = true
+            return send(now) { server.next(it) }
+        }
 
         seen = now.signature
         pointingAt = null
         when (reply.action) {
             "point", "explain" -> {
-                val item = reply.target?.let(now::find)
                 val hand = if (item?.type == "slider") Pointer.Hand.SLIDE else Pointer.Hand.POINT
                 pointer.show(if (item == null) Pointer.Hand.NONE else hand, item?.bounds, reply.say)
-                pointingAt = item?.label
+                pointingAt = item
+                pointingPage = now.page
             }
             "back" -> pointer.show(Pointer.Hand.POINT, findBack(now), reply.say)
+            "home" -> pointer.show(Pointer.Hand.POINT, findSystemButton("home"), reply.say)
             "scroll" -> pointer.show(Pointer.Hand.SWIPE_UP, null, reply.say)
             "scroll_up" -> pointer.show(Pointer.Hand.SWIPE_DOWN, null, reply.say)
             "why" -> pointer.say(reply.say)
@@ -181,22 +206,35 @@ class TapJiService : AccessibilityService() {
             else -> pointer.show(Pointer.Hand.NONE, null, reply.say)
         }
         keepClearOf(pointer.targetBounds)
-        if (BuildConfig.DEBUG) Log.d(TAG, "STEP ${reply.action};${reply.target.orEmpty()};${pointer.spot()};${reply.verdict.orEmpty()};${reply.say}")
+        if (BuildConfig.DEBUG) Log.d(TAG, "STEP ${reply.action};${reply.target ?: reply.watch.orEmpty()};${pointer.spot()};${reply.verdict.orEmpty()};${reply.say}")
         // "why" and "ask" leave the task as it was.
-        if (reply.action !in setOf("why", "ask")) guiding = guidingAction
-        reply.audio?.let(speaker::play)
+        if (reply.action !in setOf("why", "ask")) guiding = goesOn
+        watching = reply.takeIf { it.watch != null }
+        speak(reply.say)
 
-        if (guiding) {
-            // Say it once more if nothing happens, then wait quietly.
-            main.postDelayed({ if (guiding && !busy) reply.audio?.let(speaker::play) }, REPEAT_MS)
-        } else {
-            main.postDelayed({ if (!busy) pointer.clear() }, maxOf(8_000L, reply.say.length * 130L))
+        if (!guiding) main.postDelayed({ if (!busy) pointer.clear() }, maxOf(8_000L, reply.say.length * 130L))
+    }
+
+    private fun speak(words: String) {
+        if (words.isBlank()) return
+        val mine = turn
+        val tongue = language
+        voice.execute {
+            if (mine != turn) return@execute
+            val sound = runCatching { server.voice(words, tongue) }.onFailure { Log.w(TAG, "No voice", it) }.getOrNull()
+            main.post {
+                if (mine != turn || sound == null) return@post
+                speaker.play(sound)
+                // Say it once more if nothing happens, then wait quietly.
+                main.postDelayed({ if (guiding && !busy && mine == turn) speaker.play(sound) }, REPEAT_MS)
+            }
         }
     }
 
     private fun stopGuiding(message: String? = null) {
         guiding = false
         pointingAt = null
+        watching = null
         if (message == null) return pointer.clear()
         pointer.show(Pointer.Hand.NONE, null, message)
         main.postDelayed({ pointer.clear() }, 6_000)
@@ -206,11 +244,45 @@ class TapJiService : AccessibilityService() {
         if (!::button.isInitialized || event.packageName == packageName && event.className != MainActivity::class.java.name) return
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) hideInBlockedApps()
         if (!guiding || busy) return
+        if (event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED) glance()
         // Wait for the screen to settle, but not forever: some apps never stop moving.
         val time = System.currentTimeMillis()
         if (!main.hasCallbacks(look)) firstChange = time
         main.removeCallbacks(look)
-        main.postDelayed(look, if (time - firstChange > 1_500) 0 else SETTLE_MS)
+        main.postDelayed(look, if (time - firstChange > 1_200) 0 else SETTLE_MS)
+    }
+
+    /** A quick look while the list is still moving, so nothing slips past unnoticed. */
+    private fun glance() {
+        val time = System.currentTimeMillis()
+        if (time - lastGlance < GLANCE_MS) return
+        lastGlance = time
+        val now = readScreen() ?: return
+        remember(now)
+        // Only once it has all but stopped, or they'd press where the button used to be.
+        val spot = watching?.watch?.let(now::find)?.bounds?.top ?: -1
+        val still = spot >= 0 && abs(spot - lastSpot) < 12
+        lastSpot = spot
+        if (still) showIfInView(now)
+    }
+
+    /** The button they scrolled past is back on screen: point at it straight away. */
+    private fun showIfInView(now: Screen): Boolean {
+        val wanted = watching ?: return false
+        val item = now.find(wanted.watch!!) ?: return false
+        val height = windowManager.currentWindowMetrics.bounds.height()
+        if (item.bounds.centerY() !in height / 12..height * 11 / 12) return false
+        watching = null
+        turn++ // drops the voice still telling them to scroll
+        speaker.stop()
+        pointingAt = item
+        pointingPage = now.page
+        seen = now.signature
+        pointer.show(Pointer.Hand.POINT, item.bounds, wanted.then.orEmpty())
+        keepClearOf(item.bounds)
+        if (BuildConfig.DEBUG) Log.d(TAG, "STEP point;${item.label};${pointer.spot()};;${wanted.then}")
+        speak(wanted.then.orEmpty())
+        return true
     }
 
     private val look: Runnable = Runnable {
@@ -221,11 +293,26 @@ class TapJiService : AccessibilityService() {
             return@Runnable stopGuiding()
         }
         val now = readScreen() ?: return@Runnable again()
-        if (now.signature != seen) {
-            pointer.clear()
-            speaker.stop()
-            send(now) { server.next(now) }
-        } else pointingAt?.let(now::find)?.let { pointer.moveTo(it.bounds); keepClearOf(it.bounds) }
+        remember(now)
+        if (showIfInView(now)) return@Runnable
+        val target = pointingAt?.takeIf { now.page == pointingPage }?.let { old ->
+            now.find(old.label)?.takeIf { it.checked == old.checked }
+        }
+        when {
+            // Still on the same page with the same button in view: just follow it.
+            target != null -> { seen = now.signature; pointer.moveTo(target.bounds); keepClearOf(target.bounds) }
+            now.signature != seen -> {
+                // A page that's still loading looks empty, so wait until two looks agree.
+                if (now.signature != loading) {
+                    loading = now.signature
+                    main.postDelayed(look, CONFIRM_MS)
+                    return@Runnable
+                }
+                pointer.clear()
+                speaker.stop()
+                send(now) { server.next(it) }
+            }
+        }
     }
 
     /** While one page turns into another, Android briefly has no screen to give. */
@@ -241,21 +328,31 @@ class TapJiService : AccessibilityService() {
         main.postDelayed(look, 250)
     }
 
+    private fun remember(screen: Screen) {
+        if (!screen.list) return
+        val rows = screen.items.filter { (it.type == "button" || it.type == "switch") && it.visible }
+            .map { ListMemory.Row(it.label, it.type, it.bounds.top) }
+        memory.remember(screen.page, rows, screen.canScrollUp, screen.canScrollDown)
+    }
+
     // ---- The screen ----
 
-    private fun activeRoot(): AccessibilityNodeInfo? {
+    private fun activeWindow(): AccessibilityWindowInfo? {
         // Not rootInActiveWindow: while they touch TapJi's button, that is TapJi itself.
         val usable = windows.filter {
             it.type == AccessibilityWindowInfo.TYPE_APPLICATION || it.type == AccessibilityWindowInfo.TYPE_SYSTEM && it.isFocused
         }
-        return (usable.firstOrNull { it.isFocused } ?: usable.maxByOrNull { it.layer })?.root
+        return usable.firstOrNull { it.isFocused } ?: usable.maxByOrNull { it.layer }
     }
+
+    private fun activeRoot(): AccessibilityNodeInfo? = activeWindow()?.root
 
     /** Null in bank and payment apps, and when there's nothing to read. */
     private fun readScreen(): Screen? {
-        val root = activeRoot() ?: return null
+        val window = activeWindow() ?: return null
+        val root = window.root ?: return null
         if (ScreenReader.isBlocked(root.packageName?.toString().orEmpty())) return null
-        return reader.read(root)
+        return reader.read(root, window.title?.toString())
     }
 
     private fun inBlockedApp() = ScreenReader.isBlocked(activeRoot()?.packageName?.toString().orEmpty())
@@ -274,10 +371,18 @@ class TapJiService : AccessibilityService() {
     /** The arrow inside the app if there is one, otherwise the phone's own back button. */
     private fun findBack(screen: Screen): Rect? =
         screen.items.firstOrNull { it.clickable && it.label.lowercase() in setOf("navigate up", "back") }?.bounds
-            ?: windows.filter { it.type == AccessibilityWindowInfo.TYPE_SYSTEM }.firstNotNullOfOrNull { w ->
-                w.root?.findAccessibilityNodeInfosByViewId("com.android.systemui:id/back")?.firstOrNull()
-                    ?.let { node -> Rect().also(node::getBoundsInScreen) }
-            }
+            ?: findSystemButton("back")
+
+    /** Back or home at the bottom of the screen. Phones keep these in different apps, so look in all of them. */
+    private fun findSystemButton(name: String): Rect? {
+        fun search(node: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+            if (node.viewIdResourceName?.substringAfter(":id/") in setOf(name, "${name}_button")) return node
+            for (i in 0 until node.childCount) node.getChild(i)?.let(::search)?.let { return it }
+            return null
+        }
+        return windows.filter { it.type == AccessibilityWindowInfo.TYPE_SYSTEM }.firstNotNullOfOrNull { it.root?.let(::search) }
+            ?.let { node -> Rect().also(node::getBoundsInScreen) }?.takeIf { !it.isEmpty }
+    }
 
     override fun onInterrupt() = speaker.stop()
 
@@ -288,13 +393,18 @@ class TapJiService : AccessibilityService() {
         recorder.stop()
         speaker.stop()
         io.shutdown()
+        voice.shutdown()
+        memory.clear()
         if (::button.isInitialized) { windowManager.removeView(button); windowManager.removeView(pointer) }
         super.onDestroy()
     }
 
     companion object {
         private const val TAG = "TapJi"
-        private const val SETTLE_MS = 500L
+        private const val SETTLE_MS = 250L
+        private const val CONFIRM_MS = 150L
+        private const val GLANCE_MS = 60L
+        private const val FORGET_MS = 120_000L
         private const val REPEAT_MS = 20_000L
         private val OFFLINE = mapOf(
             "hi-IN" to "अभी इंटरनेट नहीं चल रहा। थोड़ी देर में फिर कोशिश कीजिए।",

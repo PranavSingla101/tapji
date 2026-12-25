@@ -7,15 +7,20 @@ import java.net.URL
 import java.util.UUID
 
 data class Reply(
-    val action: String, val say: String, val audio: String?, val target: String?, val final: Boolean,
+    val action: String, val say: String, val target: String?, val final: Boolean,
+    /** A button they scrolled past, and what to say when it comes back into view. */
+    val watch: String?, val then: String?,
     val language: String?, val verdict: String?,
 )
 
 /** Talks to the TapJi server. Call from a background thread. */
 class Server(private val base: String) {
-    private val session = UUID.randomUUID().toString()
+    private var session = UUID.randomUUID().toString()
 
-    fun ask(screen: Screen, audio: ByteArray?, text: String = ""): Reply {
+    /** A new conversation. The server forgets what was said before. */
+    fun startOver() { session = UUID.randomUUID().toString() }
+
+    fun ask(screen: JSONObject, audio: ByteArray?, text: String, inTask: Boolean): Reply {
         val edge = "tapji-${UUID.randomUUID()}"
         val body = ByteArrayOutputStream()
         fun part(head: String, content: ByteArray) {
@@ -24,19 +29,42 @@ class Server(private val base: String) {
             body.write("\r\n".toByteArray())
         }
         part("name=\"session\"", session.toByteArray())
-        part("name=\"screen\"", screen.toJson().toString().toByteArray())
+        part("name=\"in_task\"", inTask.toString().toByteArray())
+        part("name=\"screen\"", screen.toString().toByteArray())
         if (audio != null) part("name=\"audio\"; filename=\"question.wav\"\r\nContent-Type: audio/wav", audio)
         else part("name=\"text\"", text.toByteArray())
         body.write("--$edge--\r\n".toByteArray())
         return send("/ask", "multipart/form-data; boundary=$edge", body.toByteArray())
     }
 
-    fun next(screen: Screen): Reply = send(
+    fun next(screen: JSONObject): Reply = send(
         "/next", "application/json",
-        JSONObject().put("session", session).put("screen", screen.toJson()).toString().toByteArray(),
+        JSONObject().put("session", session).put("screen", screen).toString().toByteArray(),
     )
 
+    /** The sound for something TapJi just said, as a base64 WAV. */
+    fun voice(text: String, language: String): String? = post(
+        "/speak", "application/json", JSONObject().put("text", text).put("language", language).toString().toByteArray(),
+    ).text("audio")
+
+    private fun JSONObject.text(key: String) = if (isNull(key)) null else getString(key)
+
     private fun send(path: String, type: String, body: ByteArray): Reply {
+        val json = post(path, type, body)
+        fun text(key: String) = json.text(key)
+        return Reply(
+            action = json.getString("action"),
+            say = text("say").orEmpty(),
+            watch = text("watch"),
+            then = text("then"),
+            target = json.optJSONObject("target")?.getString("label"),
+            final = json.optBoolean("final"),
+            language = text("language"),
+            verdict = text("verdict"),
+        )
+    }
+
+    private fun post(path: String, type: String, body: ByteArray): JSONObject {
         val http = URL(base + path).openConnection() as HttpURLConnection
         try {
             http.requestMethod = "POST"
@@ -46,17 +74,7 @@ class Server(private val base: String) {
             http.setRequestProperty("Content-Type", type)
             http.outputStream.use { it.write(body) }
             check(http.responseCode == 200) { "Server said ${http.responseCode}" }
-            val json = JSONObject(http.inputStream.bufferedReader().use { it.readText() })
-            fun text(key: String) = if (json.isNull(key)) null else json.getString(key)
-            return Reply(
-                action = json.getString("action"),
-                say = text("say").orEmpty(),
-                audio = text("audio"),
-                target = json.optJSONObject("target")?.getString("label"),
-                final = json.optBoolean("final"),
-                language = text("language"),
-                verdict = text("verdict"),
-            )
+            return JSONObject(http.inputStream.bufferedReader().use { it.readText() })
         } finally {
             http.disconnect()
         }

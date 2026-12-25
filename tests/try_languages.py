@@ -33,8 +33,9 @@ async def one(http, language):
     clip = base64.b64decode(await sarvam.speak(said, language))
     r = (await http.post("/ask", data={"session": language, "screen": SCREEN},
                          files={"audio": ("q.wav", clip, "audio/wav")})).json()
+    sound = (await http.post("/speak", json={"text": r["say"], "language": language})).json()["audio"]
     ok = (r["language"] == language and (r["target"] or {}).get("label") == "Display & touch"
-          and "Display & touch" in r["say"] and bool(r["audio"]))
+          and "Display & touch" in r["say"] and bool(sound))
     print("ok " if ok else "BAD", LANGUAGES[language], "|", said, "|", r["language"], "|", r["say"])
     return ok
 

@@ -43,7 +43,7 @@ def setting(name):
 
 
 def home():
-    shell("am force-stop com.android.settings; input keyevent HOME")
+    shell("input keyevent WAKEUP; am force-stop com.android.settings; input keyevent HOME")
     time.sleep(0.8)
     shell("input keyevent HOME")
     time.sleep(1.2)
@@ -62,17 +62,17 @@ def follow(question, wrong_at=None, stop=lambda step: False, flick=False):
             continue
         action, target, spot, verdict, say = lines[len(steps)].split(";", 4)
         steps.append((action, target, spot, verdict, say, time.time() - last))
-        time.sleep(0.6)
+        time.sleep(0.5)
         last = time.time()
         if action in ("explain", "stop", "done", "verdict", "ask", "blocked") or stop(steps[-1]):
             break
-        if wrong_at and target == wrong_at[0] and not slipped:
+        if wrong_at and action == "point" and target == wrong_at[0] and not slipped:
             slipped = True
             x, y = map(int, spot.split(","))
             tap(f"{x},{y + wrong_at[1]}")
         elif action == "scroll":
             # A real person often flicks hard and flies past the button they need.
-            shell("input swipe 500 1900 500 500 60; input swipe 500 1900 500 500 60" if flick and len(steps) == 2
+            shell("input swipe 500 1900 500 500 60; input swipe 500 1900 500 500 60" if flick
                   else "input swipe 500 1500 500 700 250")
         elif action == "scroll_up":
             shell("input swipe 500 900 500 1700 250")
@@ -96,11 +96,11 @@ def brightness(n):
 def bigger(n):
     shell("settings put system font_scale 1.0")
     home()
-    steps, slipped = follow(BIGGER[n % 5], wrong_at=("Display & touch", -240) if n % 3 == 2 else None,
+    steps, slipped = follow(BIGGER[n % 5], wrong_at=("Display & touch", -240) if n % 3 == 2 else None, flick=n % 3 == 1,
                             stop=lambda s: s[1] == "Make larger")
     if steps and steps[-1][2]:
         x, y = steps[-1][2].split(",")
-        shell(f"input tap {x} {y}" if steps[-1][0] == "point" else f"input tap {int(x) + 200} {y}")
+        shell(f"input tap {x} {y}" if steps[-1][1] == "Make larger" else f"input tap {int(x) + 200} {y}")
         time.sleep(1)
     grew = setting("font_scale") > 1.0
     shell("settings put system font_scale 1.0")
@@ -116,13 +116,27 @@ def scam(n):
     return bool(steps) and steps[-1][3] == "likely_scam", steps, False
 
 
+def in_call():
+    return "mCallState=2" in shell("dumpsys telephony.registry")
+
+
+def hang_up():
+    for _ in range(10):
+        if not in_call():
+            return
+        shell("input keyevent ENDCALL")
+        time.sleep(1)
+    raise SystemExit("The last call won't end")
+
+
 def call(n):
+    hang_up()  # or a call from last time would count as this one
     home()
     steps, _ = follow(CALL[n % 5])
     time.sleep(1)
-    ringing = "mCallState=2" in shell("dumpsys telephony.registry")
-    shell("input keyevent ENDCALL")
-    time.sleep(1)
+    ringing = in_call()
+    hang_up()
+    shell("input keyevent WAKEUP")
     return ringing, steps, False
 
 
@@ -133,7 +147,7 @@ def main():
         ok, steps, slipped = globals()[task](n)
         passed += ok
         waits += [s[5] for s in steps[1:]]
-        path = " > ".join(s[1] or s[0] for s in steps)
+        path = " > ".join(f"{s[0]} for {s[1]}" if s[1] and s[0].startswith("scroll") else s[1] or s[0] for s in steps)
         print(f"{'ok ' if ok else 'BAD'} {n + 1:2} {'(wrong press) ' if slipped else ''}{path}", flush=True)
     print(f"{task}: {passed}/{times}" + (f", {sum(waits) / len(waits):.1f}s between steps" if waits else ""), flush=True)
 

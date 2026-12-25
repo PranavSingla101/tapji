@@ -1,14 +1,17 @@
 """The Sarvam models TapJi uses, one function each."""
 
+import asyncio
 import json
 import os
 from functools import lru_cache
 
+import httpx
 from sarvamai import AsyncSarvamAI
 
 from lines import LANGUAGES, VOICES
 
 _audio_cache: dict[tuple[str, str], str] = {}
+_being_made: dict[tuple[str, str], asyncio.Task] = {}
 _line_cache: dict[tuple[str, str], str] = {}
 
 # Going back is decided in code, and searching means typing, which is harder than looking.
@@ -20,7 +23,9 @@ def client() -> AsyncSarvamAI:
     key = os.environ.get("SARVAM_API_KEY")
     if not key:
         raise RuntimeError("SARVAM_API_KEY is missing. Copy .env.example to .env and add it.")
-    return AsyncSarvamAI(api_subscription_key=key, timeout=20)
+    # Connections drop for a moment now and then, so try again before giving up.
+    http = httpx.AsyncClient(transport=httpx.AsyncHTTPTransport(retries=3), timeout=20)
+    return AsyncSarvamAI(api_subscription_key=key, httpx_client=http)
 
 
 async def listen(audio: bytes) -> tuple[str, str | None, float]:
@@ -42,14 +47,14 @@ async def decide(state: dict, question: str, options: dict[str, str]) -> tuple[s
     return answer.choice, answer.probabilities[answer.choice]
 
 
-async def pick(goal: str, app: str, items: list[dict]) -> tuple[dict | None, float, str]:
+async def pick(goal: str, app: str, items: list[dict], passed: list[dict] = ()) -> tuple[dict | None, float, str]:
     """Sarvam Prism, two questions at once.
 
-    Returns the button or control to use (None if nothing here helps), how sure it is, and
+    `passed` holds buttons that scrolled by and aren't on screen now. Returns the button or control to use (None if nothing here helps), how sure it is, and
     whether this screen is a general "menu", the "right" page or the "wrong" one.
     """
     options, targets, named = {}, {}, set()
-    for item in items:
+    for item in [*items, *passed]:
         label = item["label"]
         if (label, item["type"]) in named:
             continue  # the same app is often listed twice, which would split the vote
@@ -67,7 +72,8 @@ async def pick(goal: str, app: str, items: list[dict]) -> tuple[dict | None, flo
 
     r = await client().decisions.create(
         model="sarvam-prism",
-        state={"goal": goal, "open_screen": app, "on_screen": [f"{i['type'] or 'item'}: {i['label']}" for i in items]},
+        state={"goal": goal, "open_screen": app, "on_screen": [f"{i['type'] or 'item'}: {i['label']}" for i in items],
+               **({"further_along_this_list": [i["label"] for i in passed]} if passed else {})},
         questions={
             "next": {"type": "choice", "criteria": options, "instructions":
                      "Someone is finding their way around an Android phone. What should they do next to reach the goal?"},
@@ -122,12 +128,20 @@ async def translate_line(english: str, language: str) -> str | None:
 async def speak(text: str, language: str) -> str:
     """Bulbul v4 Flash: base64 WAV. Repeated lines are reused."""
     key = (language, text)
-    if key not in _audio_cache:
-        r = await client().text_to_speech.convert(
-            text=text, language_code=language, model="bulbul:v4-flash",
-            speaker=VOICES[language], pace=0.9, speech_sample_rate=24000,
-        )
-        if len(_audio_cache) > 500:
-            _audio_cache.clear()
-        _audio_cache[key] = r.audios[0]
-    return _audio_cache[key]
+    if key in _audio_cache:
+        return _audio_cache[key]
+    if key not in _being_made:
+        _being_made[key] = asyncio.create_task(_make_audio(text, language))
+        _being_made[key].add_done_callback(lambda _: _being_made.pop(key, None))
+    return await asyncio.shield(_being_made[key])
+
+
+async def _make_audio(text: str, language: str) -> str:
+    r = await client().text_to_speech.convert(
+        text=text, language_code=language, model="bulbul:v4-flash",
+        speaker=VOICES[language], pace=0.9, speech_sample_rate=24000,
+    )
+    if len(_audio_cache) > 500:
+        _audio_cache.clear()
+    _audio_cache[(language, text)] = r.audios[0]
+    return r.audios[0]

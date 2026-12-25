@@ -35,8 +35,8 @@ def models(monkeypatch):
         m["seen"].append(state)
         return m["kind"]
 
-    async def pick(goal, app, items):
-        m["seen"].append(items)
+    async def pick(goal, app, items, passed=()):
+        m["seen"].append([*items, *passed])
         return m["steps"].pop(0)
 
     async def write(task, facts, language):
@@ -124,13 +124,48 @@ def test_never_goes_back_to_a_dead_end(models):
 
 
 def test_a_weak_guess_waits_until_the_whole_list_is_seen(models):
-    guess = (button(1, "System"), 0.85, "menu")
-    models["steps"] = [guess] * 6
+    models["steps"] = [(button(1, "System"), 0.85, "menu")] * 4
     assert ask(screen("System", can_scroll_down=True))["action"] == "scroll"
-    assert go_next(screen("System", can_scroll_up=True))["action"] == "scroll_up"
-    assert go_next(screen("System", can_scroll_down=True, can_scroll_up=True))["action"] == "scroll_up"
-    assert go_next(screen("System", can_scroll_down=True))["action"] == "scroll"  # one more look
-    assert go_next(screen("System", can_scroll_up=True))["action"] == "point"
+    assert go_next(screen("System", can_scroll_up=True, seen_bottom=True))["action"] == "scroll_up"
+    ends = {"seen_bottom": True, "seen_top": True}
+    assert go_next(screen("System", can_scroll_down=True, missed="below", **ends))["action"] == "scroll"
+    assert go_next(screen("System", can_scroll_down=True, **ends))["action"] == "point"
+
+
+def test_says_which_way_to_a_button_they_flew_past(models):
+    models["steps"] = [({"id": -1, "label": "Display", "type": "button", "clickable": True, "visible": True,
+                         "checked": None, "where": "above"}, 0.95, "menu")]
+    r = ask(screen("System", can_scroll_up=True, passed=[{"label": "Display", "where": "above"}]), language="en-IN")
+    assert (r["action"], r["watch"], r["then"]) == ("scroll_up", "Display", "Press Display.")
+    assert "Display" in r["say"] and r["target"] is None
+
+
+def test_done_ends_the_task_instead_of_starting_one(models):
+    """The first person said "it's lower now" and was told to say it again."""
+    models["steps"] = [(button(1, "Display"), 0.9, "menu")]
+    ask(screen("Display"))
+    models["kind"] = ("finished", 0.9)
+    assert ask(screen("Display"), "हो गया")["action"] == "done"
+    assert tapji.sessions["a"].goal == "" and tapji.sessions["a"].last_goal
+
+
+def test_why_still_works_after_the_task(models):
+    tapji.sessions["a"] = tapji.Session(last_goal="brightness")
+    models["kind"] = ("why", 0.9)
+    assert ask(screen("Display"), "ये क्यों?")["action"] == "why"
+
+
+def test_does_not_say_no_problem_when_nobody_did_anything_wrong(models):
+    models["steps"] = [NOTHING_HERE] * 2
+    assert ask(screen("Battery Saver"), language="en-IN")["say"] == "First, go back from here."
+    assert ask(screen("Chats", package="com.whatsapp"), language="en-IN")["action"] == "home"
+
+
+def test_only_speaks_what_tapji_said(models):
+    models["steps"] = [(button(1, "Display"), 0.9, "menu")]
+    r = ask(screen("Display"))
+    assert client.post("/speak", json={"text": r["say"], "language": "hi-IN"}).json() == {"audio": "audio"}
+    assert client.post("/speak", json={"text": "anything else", "language": "hi-IN"}).status_code == 404
 
 
 def test_stops_suggesting_a_button_after_three_tries(models):

@@ -24,8 +24,12 @@ data class Screen(
     val home: Boolean,
     val canScrollDown: Boolean,
     val canScrollUp: Boolean,
+    /** Has a list that moves up and down, unlike the first home screen. */
+    val list: Boolean,
     val items: List<Item>,
 ) {
+    val page = "$pkg/${if (home) list else title}"
+
     /** Changes when the parent has moved to something new, but not when a clock ticks. */
     val signature: String =
         "$pkg $canScrollDown $canScrollUp " + items.filter { it.type != "text" }.joinToString("|") { "${it.label}:${it.checked}" }
@@ -33,19 +37,26 @@ data class Screen(
     fun find(label: String): Item? =
         items.firstOrNull { it.type != "text" && it.label == label }
 
-    fun toJson(): JSONObject = JSONObject()
+    /** [known] is what TapJi remembers of this list beyond what's on screen. */
+    fun toJson(known: ListMemory.Known?): JSONObject = JSONObject()
         .put("package", pkg).put("app", title).put("home", home)
         .put("can_scroll_down", canScrollDown).put("can_scroll_up", canScrollUp)
         .put("items", JSONArray(items.map {
             JSONObject().put("id", it.id).put("label", it.label).put("type", it.type)
                 .put("clickable", it.clickable).put("checked", it.checked ?: JSONObject.NULL).put("visible", it.visible)
         }))
+        .put("seen_top", known?.seenTop ?: false).put("seen_bottom", known?.seenBottom ?: false)
+        .put("missed", known?.missed?.name?.lowercase() ?: JSONObject.NULL)
+        .put("passed", JSONArray(known?.passed.orEmpty().map { (row, way) ->
+            JSONObject().put("label", row.label).put("type", row.type).put("where", way.name.lowercase())
+        }))
 }
 
 /** Turns what's on screen into a short list. Password fields and OTP-like codes never get in. */
 class ScreenReader(private val homePackage: String?) {
 
-    fun read(root: AccessibilityNodeInfo): Screen {
+    /** [title] is the page's own name, when Android knows it. */
+    fun read(root: AccessibilityNodeInfo, title: String?): Screen {
         val items = mutableListOf<Item>()
         var down = false
         var up = false
@@ -79,9 +90,9 @@ class ScreenReader(private val homePackage: String?) {
 
         val pkg = root.packageName?.toString().orEmpty()
         val home = pkg == homePackage
-        val title = items.firstOrNull { it.type == "text" }?.label ?: items.firstOrNull()?.label.orEmpty()
+        val name = title?.ifBlank { null } ?: items.firstOrNull { it.type == "text" }?.label ?: items.firstOrNull()?.label.orEmpty()
         // On the home screen, sliding up opens the full list of apps.
-        return Screen(pkg, title, home, down || (home && !up), up, items)
+        return Screen(pkg, name, home, down || (home && !up), up, down || up, items)
     }
 
     private fun ownLabel(node: AccessibilityNodeInfo): String =

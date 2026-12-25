@@ -6,6 +6,13 @@ from the English line.
 
 LINES = {
     "hi-IN": {
+        "scroll_to": "थोड़ा ऊपर खिसकाइए, {label} मिलेगा।",
+        "scroll_up_to": "थोड़ा नीचे खिसकाइए, {label} मिलेगा।",
+        "back_first": "पहले यहाँ से पीछे जाइए।",
+        "back_dead": "यहाँ नहीं है। पीछे जाइए।",
+        "home_first": "पहले होम बटन दबाइए।",
+        "here_more": "यहाँ दबाइए, जब तक ठीक न लगे।",
+        "great": "बहुत बढ़िया! और कुछ हो तो बटन दबाकर बताइए।",
         "point": "{label} दबाइए।",
         "here": "यहाँ दबाइए।",
         "back": "कोई बात नहीं। पीछे जाइए।",
@@ -19,6 +26,13 @@ LINES = {
         "no_money_app": "मुझे यहाँ पैसे भेजने वाला ऐप नहीं दिख रहा। घरवालों से पूछिए।",
     },
     "pa-IN": {
+        "scroll_to": "ਥੋੜ੍ਹਾ ਉੱਪਰ ਖਿਸਕਾਓ, {label} ਮਿਲੇਗਾ।",
+        "scroll_up_to": "ਥੋੜ੍ਹਾ ਹੇਠਾਂ ਖਿਸਕਾਓ, {label} ਮਿਲੇਗਾ।",
+        "back_first": "ਪਹਿਲਾਂ ਇੱਥੋਂ ਪਿੱਛੇ ਜਾਓ।",
+        "back_dead": "ਇੱਥੇ ਨਹੀਂ ਹੈ। ਪਿੱਛੇ ਜਾਓ।",
+        "home_first": "ਪਹਿਲਾਂ ਹੋਮ ਬਟਨ ਦਬਾਓ।",
+        "here_more": "ਇੱਥੇ ਦਬਾਓ, ਜਦੋਂ ਤੱਕ ਠੀਕ ਨਾ ਲੱਗੇ।",
+        "great": "ਬਹੁਤ ਵਧੀਆ! ਹੋਰ ਕੁਝ ਹੋਵੇ ਤਾਂ ਬਟਨ ਦਬਾ ਕੇ ਦੱਸੋ।",
         "point": "{label} ਦਬਾਓ।",
         "here": "ਇੱਥੇ ਦਬਾਓ।",
         "back": "ਕੋਈ ਗੱਲ ਨਹੀਂ। ਪਿੱਛੇ ਜਾਓ।",
@@ -32,6 +46,13 @@ LINES = {
         "no_money_app": "ਮੈਨੂੰ ਇੱਥੇ ਪੈਸੇ ਭੇਜਣ ਵਾਲਾ ਐਪ ਨਹੀਂ ਦਿਖ ਰਿਹਾ। ਘਰਦਿਆਂ ਤੋਂ ਪੁੱਛੋ।",
     },
     "en-IN": {
+        "scroll_to": "Slide up a little. You'll see {label}.",
+        "scroll_up_to": "Slide down a little. You'll see {label}.",
+        "back_first": "First, go back from here.",
+        "back_dead": "It's not here. Go back.",
+        "home_first": "First, press the home button.",
+        "here_more": "Press here until it looks right.",
+        "great": "Great! If you need anything else, press the button and tell me.",
         "point": "Press {label}.",
         "here": "Press here.",
         "back": "No problem. Go back.",

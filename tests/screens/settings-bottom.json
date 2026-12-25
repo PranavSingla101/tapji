@@ -1,6 +1,6 @@
 {
  "package": "com.android.settings",
- "app": "Location",
+ "app": "Settings",
  "can_scroll_down": false,
  "can_scroll_up": true,
  "items": [

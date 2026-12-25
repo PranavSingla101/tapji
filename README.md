@@ -24,6 +24,8 @@ Most families have one person who answers these questions, usually over the phon
 
 **Pressed the wrong thing?** It says "no problem" and carries on from there.
 **Want to know why?** Ask, and it explains that step.
+**Scrolled past it?** It remembers what went by, and tells you which way to slide.
+**Sorted?** Say "it's done" or "thank you", and it stops.
 
 There's a clickable sketch in [screens.html](screens.html). Download it and open it in a browser.
 
@@ -31,7 +33,7 @@ There's a clickable sketch in [screens.html](screens.html). Download it and open
 
 | Part | Status |
 |---|---|
-| Server | Works. Chooses the right next step in 25 of 28 cases, on eleven screens from the emulator |
+| Server | Works. Chooses the right next step in 26 of 28 cases, on eleven screens from the emulator |
 | Android app | First version works: floating button, pointing finger, voice |
 
 On a virtual Pixel 8 with Android 15, a test script plays the parent: it asks in different words, presses only what TapJi points at, sometimes presses the wrong thing, and checks that the phone really changed. Those questions are typed, not spoken. One person has also spoken to it in Hindi, and it understood every word.
@@ -92,6 +94,9 @@ server/.venv/bin/python tests/try_live.py
 
 # See how often it picks the right button
 server/.venv/bin/python tests/button_test.py
+
+# See if it follows a conversation
+server/.venv/bin/python tests/talk_test.py
 
 # See how well it spots scams
 server/.venv/bin/python tests/message_test.py

@@ -43,6 +43,8 @@ Papa is reading at night and the screen hurts his eyes.
 |---|---|---|
 | "The screen is too bright", or any other problem | Points at one button at a time | They reach the control, and it explains it |
 | "Why am I pressing this?" | Gives a short reason. The finger stays | They carry on |
+| "What now?" or "it didn't work" | Looks at the screen again and picks up from there | They get there |
+| "It's done" or "thank you" | Says well done | Straight away |
 | "Is this message real?" | Reads the open message and says what it notices | It has answered |
 | "How do I send money?" | Points at the payment app | Straight away. It goes no further |
 | "Leave it" | Stops | Straight away |
@@ -55,6 +57,8 @@ Papa is reading at night and the screen hurts his eyes.
 **It says only the step.** "Press Display." It explains more on the last screen, or when they ask.
 
 **It never says "wrong".** After a wrong press, it carries on from the new screen.
+
+**It remembers the list.** If they scroll past the right button, it tells them which way to slide and what to look for, then points the moment it appears.
 
 **It never guesses.** If it isn't sure enough, or the button isn't there, it says "I can't find the right button". A wrong finger is worse than no finger.
 
@@ -129,11 +133,12 @@ Checked on 25 December 2026, with the real Sarvam models.
 
 | Question | Answer |
 |---|---|
-| Does it pick the right button? | 25 of 28 cases, on eleven screens from a virtual Pixel 8 with Android 15. Two of the three misses were on the "All apps" page |
+| Does it pick the right button? | 26 of 28 cases, on eleven screens from a virtual Pixel 8 with Android 15. Both misses were on the "All apps" page |
 | Does a full task work on a phone? | Yes, on the virtual phone: brightness, bigger text, calling and the scam check each worked 3 times out of 3, asked in different words and languages. The questions were typed, not spoken |
 | Does it spot scams? | 10 of 10 made-up scams flagged. Of 10 normal messages, 9 were fine and 1 was "not sure" |
 | Does the microphone work over other apps? | Yes. One spoken Hindi request was understood word for word. That first try also got stuck in a loop, which is now fixed |
-| How fast is it? | About 1 to 2 seconds from a press to the next pointer |
+| How fast is it? | Usually about a second from a press to the next pointer |
+| Does it follow a conversation? | 45 of 45 test phrases, such as "it's done", "why?" and "it didn't work" |
 | Does each language work? | One step, spoken by a computer-made voice, worked in all 11 |
 | Is there an app? | A first version, on the virtual phone only |
 

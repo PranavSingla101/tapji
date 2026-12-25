@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TapJi: screens</title>
+<style>
+  :root { --ink:#1d2433; --soft:#5b6475; --page:#f3f1ec; --card:#fff; --line:#dcd8cf; --go:#0b6e4f; --go-soft:#e2f3ec; --bad:#a3261f; --bad-soft:#fbe9e7; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:32px 24px 56px; background:var(--page); color:var(--ink); font:16px/1.5 system-ui, "Noto Sans Devanagari", "Noto Sans Gurmukhi", sans-serif; }
+  main { max-width:1080px; margin:0 auto; }
+  h1 { font-size:28px; margin:0 0 4px; }
+  h2 { font-size:20px; margin:40px 0 16px; }
+  p { margin:0; }
+  .top { display:flex; flex-wrap:wrap; gap:16px; justify-content:space-between; align-items:end; }
+  .top p, .note { color:var(--soft); }
+  .langs { display:flex; gap:8px; }
+  .langs button { font:inherit; padding:8px 16px; border:1px solid var(--line); border-radius:999px; background:var(--card); color:var(--ink); cursor:pointer; }
+  .langs button[aria-pressed=true] { background:var(--go); border-color:var(--go); color:#fff; }
+  .row { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 250px)); gap:28px 24px; }
+  figure { margin:0; }
+  figcaption { margin-top:10px; font-size:14px; color:var(--soft); }
+  figcaption b { display:block; color:var(--ink); font-size:15px; }
+  .phone { position:relative; height:430px; background:var(--card); border:6px solid #23262e; border-radius:28px; overflow:hidden; display:flex; flex-direction:column; }
+  .bar { padding:14px 14px 10px; font-weight:600; font-size:17px; display:flex; gap:10px; align-items:center; }
+  .item { margin:0 10px; padding:11px 10px; border-bottom:1px solid #eee; font-size:15px; position:relative; }
+  .hit { outline:3px solid var(--go); outline-offset:-1px; border-radius:10px; background:var(--go-soft); position:relative; }
+  .hit::after { content:"👆"; position:absolute; left:62%; top:88%; font-size:36px; line-height:1; z-index:3; }
+  .bar .hit { padding:2px 8px; }
+  .bar .hit::after { left:20%; top:80%; }
+  .apps { display:grid; grid-template-columns:repeat(3,1fr); gap:18px 8px; padding:26px 12px; }
+  .app { text-align:center; font-size:12px; padding:6px 2px; }
+  .app i { display:grid; place-items:center; width:44px; height:44px; margin:0 auto 4px; border-radius:13px; background:#eceff4; font-style:normal; font-size:22px; }
+  .say { position:absolute; left:8px; right:8px; bottom:8px; padding:12px 14px; border-radius:18px; background:var(--go); color:#fff; font-size:17px; line-height:1.4; z-index:4; }
+  .say.bad { background:var(--bad); }
+  .say small { display:block; font-size:13px; opacity:.92; margin-bottom:4px; }
+  .mic { position:absolute; right:12px; bottom:16px; width:58px; height:58px; border-radius:50%; background:var(--go); display:grid; place-items:center; font-size:26px; }
+  .wave { letter-spacing:3px; font-size:20px; }
+  .sms { margin:12px; padding:12px; border-radius:14px; background:#eef0f4; font-size:15px; }
+  .slider { margin:26px 20px 0; height:10px; border-radius:9px; background:linear-gradient(90deg, #f0a500 35%, #e4e4e4 35%); position:relative; }
+  .slider::before { content:""; position:absolute; left:35%; top:-8px; width:26px; height:26px; margin-left:-13px; border-radius:50%; background:#f0a500; }
+  .slider::after { content:"⬅ 👆 ➡"; position:absolute; left:35%; top:26px; transform:translateX(-50%); font-size:28px; white-space:nowrap; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div><h1>TapJi: how it looks</h1><p>A rough sketch to react to. Pick a language to change what the parent and the app say.</p></div>
+    <div class="langs" role="group" aria-label="Language"></div>
+  </div>
+  <h2>“The screen is too bright”, start to finish</h2>
+  <div class="row" id="flow"></div>
+  <h2>When something else happens</h2>
+  <div class="row" id="other"></div>
+</main>
+<script>
+const T = {
+  hi: { name:"हिन्दी", heard:"स्क्रीन बहुत तेज़ चमक रही है", s1:"Settings दबाइए।", s2:"Display दबाइए।", s3:"Brightness level दबाइए।", s4:"बाईं तरफ़ खिसकाइए, रोशनी कम होगी। दाईं तरफ़ ज़्यादा।", whyQ:"ये क्यों दबाऊँ?", whyA:"स्क्रीन की सारी चीज़ें Display में होती हैं।", back:"कोई बात नहीं। पीछे जाइए।", realQ:"क्या ये सच है?", realA:"ये धोखा लग रहा है। इस नंबर पर फ़ोन मत कीजिए। नंबर अनजान है और जल्दी करने को डरा रहा है।", payQ:"पैसे कैसे भेजूँ?", payA:"पैसे Paytm से भेजते हैं। इसके आगे घरवालों से पूछिए।" },
+  pa: { name:"ਪੰਜਾਬੀ", heard:"ਸਕ੍ਰੀਨ ਬਹੁਤ ਤੇਜ਼ ਚਮਕ ਰਹੀ ਹੈ", s1:"Settings ਦਬਾਓ।", s2:"Display ਦਬਾਓ।", s3:"Brightness level ਦਬਾਓ।", s4:"ਖੱਬੇ ਪਾਸੇ ਖਿਸਕਾਓ, ਰੋਸ਼ਨੀ ਘਟੇਗੀ। ਸੱਜੇ ਪਾਸੇ ਵਧੇਗੀ।", whyQ:"ਇਹ ਕਿਉਂ ਦਬਾਵਾਂ?", whyA:"ਸਕ੍ਰੀਨ ਦੀਆਂ ਸਾਰੀਆਂ ਚੀਜ਼ਾਂ Display ਵਿੱਚ ਹੁੰਦੀਆਂ ਹਨ।", back:"ਕੋਈ ਗੱਲ ਨਹੀਂ। ਪਿੱਛੇ ਜਾਓ।", realQ:"ਕੀ ਇਹ ਸੱਚ ਹੈ?", realA:"ਇਹ ਧੋਖਾ ਲੱਗਦਾ ਹੈ। ਇਸ ਨੰਬਰ ’ਤੇ ਫ਼ੋਨ ਨਾ ਕਰੋ। ਨੰਬਰ ਅਣਜਾਣ ਹੈ ਅਤੇ ਜਲਦੀ ਕਰਨ ਲਈ ਡਰਾ ਰਿਹਾ ਹੈ।", payQ:"ਪੈਸੇ ਕਿਵੇਂ ਭੇਜਾਂ?", payA:"ਪੈਸੇ Paytm ਨਾਲ ਭੇਜਦੇ ਹਨ। ਇਸ ਤੋਂ ਅੱਗੇ ਘਰਦਿਆਂ ਤੋਂ ਪੁੱਛੋ।" },
+  en: { name:"English", heard:"The screen is too bright", s1:"Press Settings.", s2:"Press Display.", s3:"Press Brightness level.", s4:"Slide left for less light, right for more.", whyQ:"Why am I pressing this?", whyA:"Everything about the screen is inside Display.", back:"No problem. Go back.", realQ:"Is this real?", realA:"This looks like a scam. Don’t call this number. You don’t know it, and it’s scaring you to act fast.", payQ:"How do I send money?", payA:"Paytm is the app for sending money. For the rest, ask your family." }
+};
+const mic = '<div class="mic">🎤</div>';
+const say = (t, q, bad) => `<div class="say${bad ? " bad" : ""}">${q ? `<small>“${q}”</small>` : ""}${t}</div>`;
+const home = hit => `<div class="apps">${[["📞","Phone"],["💬","Messages"],["🟢","WhatsApp"],["🖼️","Photos"],["⚙️","Settings"],["💳","Paytm"],["📷","Camera"],["🌐","Chrome"],["🕐","Clock"]].map(([i,n]) => `<div class="app${n === hit ? " hit" : ""}"><i>${i}</i>${n}</div>`).join("")}</div>`;
+const list = (title, items, hit) => `<div class="bar"><span>←</span>${title}</div>${items.map(n => `<div class="item${n === hit ? " hit" : ""}">${n}</div>`).join("")}`;
+const settings = hit => list("Settings", ["Network & internet","Apps","Battery","Display","Sound","Storage"], hit);
+const phone = (n, title, note, body) => `<figure><div class="phone">${body}</div><figcaption><b>${n ? n + ". " : ""}${title}</b>${note}</figcaption></figure>`;
+function draw(k) {
+  const t = T[k];
+  flow.innerHTML = [
+    phone(1, "The button is always there", "It floats over other apps, but not bank apps.", home() + mic),
+    phone(2, "They say the problem", "In their words. No setting name needed.", home() + `<div class="say"><span class="wave">▂▅▇▃▆▂▄</span><br>${t.heard}</div>`),
+    phone(3, "The finger shows where", "One short line, spoken and written.", home("Settings") + say(t.s1)),
+    phone(4, "They press, it moves on", "If they were already here, it starts here.", settings("Display") + say(t.s2)),
+    phone(5, "Same again", "Button names match what’s on the phone.", list("Display", ["Brightness level","Dark theme","Font size","Screen timeout"], "Brightness level") + say(t.s3)),
+    phone(6, "Last screen: explain it", "The only step explained without asking.", `<div class="bar">Brightness</div><div class="slider"></div>` + say(t.s4))
+  ].join("");
+  other.innerHTML = [
+    phone(0, "They ask why", "A short answer, and the finger stays.", settings("Display") + say(t.whyA, t.whyQ)),
+    phone(0, "They pressed Battery", "Never “wrong”. It carries on from here.", `<div class="bar"><span class="hit">←</span>Battery</div><div class="item">Battery usage</div><div class="item">Battery Saver</div><div class="item">Battery percentage</div>` + say(t.back)),
+    phone(0, "“Is this message real?”", "Red only for a likely scam.", `<div class="bar"><span>←</span>98123 45678</div><div class="sms">Bijli aaj raat kat jayegi. Turant is number par call karein.</div>` + say(t.realA, t.realQ, true)),
+    phone(0, "Money: it stops here", "Shows the app. No amounts or PINs.", home("Paytm") + say(t.payA, t.payQ))
+  ].join("");
+  document.querySelectorAll(".langs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === k));
+}
+const flow = document.getElementById("flow"), other = document.getElementById("other");
+document.querySelector(".langs").innerHTML = Object.entries(T).map(([k, t]) => `<button data-k="${k}">${t.name}</button>`).join("");
+document.querySelector(".langs").addEventListener("click", e => { if (e.target.dataset.k) draw(e.target.dataset.k); });
+draw("hi");
+</script>
+</body>
+</html>

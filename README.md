@@ -1,0 +1,66 @@
+# TapJi
+
+**It shows. You tap.**
+
+TapJi helps parents find their way around an Android phone in their own language. They say what's wrong, and a finger on the screen shows them what to press, one step at a time.
+
+> **Status: just started.** Nothing runs yet. This README describes what's being built for the Sarvam Year-End Hackathon, and the table below shows what works.
+
+## The problem
+
+"Beta, the screen is too bright." "How do I send this photo?" "Is this message real?"
+
+Most families have one person who answers these questions, usually over the phone and without being able to see the screen. When that person is busy, the parent is stuck.
+
+## How it works
+
+1. Tap the round button. It floats over other apps.
+2. Say the problem in your own words. You don't need to know what the setting is called.
+3. A finger points at what to press, and a voice says it: "Display dabaiye."
+4. Press it. The finger moves to the next step.
+5. On the last screen, TapJi explains what the control does.
+
+**Pressed the wrong thing?** It says "no problem" and carries on from there.
+**Want to know why?** Ask, and it explains that step.
+
+There's a clickable sketch in [screens.html](screens.html). Download it and open it in a browser.
+
+## What works so far
+
+| Task | Status |
+|---|---|
+| Change the brightness | Not started |
+| Call someone | Not started |
+| Find the app that sends money | Not started |
+| Check whether a message looks like a scam | Not started |
+| Send a photo on WhatsApp | Not started |
+
+## Built on Sarvam
+
+| Model | What it does in TapJi |
+|---|---|
+| **Saaras v4** | Hears the problem and recognises the language |
+| **Sarvam Prism** | Works out what kind of help they want, and judges suspicious messages |
+| **Sarvam 105B** | Reads the list of what's on screen and picks the next button. Also explains why |
+| **Bulbul v4 Flash** | Speaks each step in their language |
+
+The aim is to support the 10 Indian languages that all four models cover, plus English, starting with Hindi and Punjabi. Each one will be listed here once it's been tested.
+
+## What it won't do
+
+- **It never presses anything for you.** It has no code for tapping or typing.
+- **It never helps inside payment or bank apps.** It shows you which app sends money, then hides and stops reading the screen.
+- **It never tells you a message is safe.** It points out warning signs, or says it can't see any.
+
+## Your privacy
+
+While it's helping, TapJi sends your recorded question and the text on the screen to Sarvam, through a small server. That can include what's in an open chat. It doesn't send screenshots, password fields, or anything from payment apps, and it blanks out short codes such as OTPs first.
+
+## Set it up
+
+Setup steps will go here once the first version runs. You'll need a Sarvam API key, Python and Android Studio.
+
+## More
+
+- [IDEA.md](IDEA.md): what it does and the decisions behind it
+- [BUILD-PLAN.md](BUILD-PLAN.md): how it's being built

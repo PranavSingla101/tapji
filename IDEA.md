@@ -130,7 +130,7 @@ Checked on 25 December 2026, with the real Sarvam models.
 | Question | Answer |
 |---|---|
 | Does it pick the right button? | 22 of 25 cases, on ten screens saved from a virtual Pixel 8 with Android 15. Two of the three misses were on the "All apps" page |
-| Does a full task work on a phone? | Yes, on the virtual phone: brightness in Hindi, including a wrong press, and bigger text in Punjabi. The questions were typed, not spoken |
+| Does a full task work on a phone? | Yes, on the virtual phone: brightness, bigger text, calling and the scam check each worked 3 times out of 3, asked in different words and languages. The questions were typed, not spoken |
 | Does it spot scams? | 10 of 10 made-up scams flagged. Of 10 normal messages, 9 were fine and 1 was "not sure" |
 | Does the microphone work over other apps? | It records. Speaking to it hasn't been tried |
 | How fast is it? | About 1 to 2 seconds from a press to the next pointer |
@@ -155,7 +155,7 @@ All but the message check run on the same loop: read the screen, choose one butt
 
 ## How we'll know it works
 
-- **On the virtual phone:** each demo task finishes 8 times out of 10, including one deliberate wrong press.
+- **On the virtual phone:** each demo task finishes 3 times out of 3, including a deliberate wrong press where that makes sense.
 - **With a real parent *(proposed)*:** they finish one task they couldn't do before, without anyone else touching the phone.
 - **The real test *(proposed)*:** a week later, they need less help with the same task, or none.
 

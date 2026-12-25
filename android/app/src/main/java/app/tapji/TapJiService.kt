@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.PixelFormat
 import android.graphics.Rect
+import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -35,6 +36,9 @@ class TapJiService : AccessibilityService() {
     private lateinit var pointer: Pointer
     private lateinit var button: MicButton
     private lateinit var buttonPlace: LayoutParams
+
+    /** Where the parent left the button. It moves aside when it would cover what they need to press. */
+    private var buttonHome = 0
 
     /** Goes up with every question and answer, so a late reply to an old one is ignored. */
     private var turn = 0
@@ -78,9 +82,27 @@ class TapJiService : AccessibilityService() {
         button = MicButton(this, ::onMic) { dx, dy ->
             buttonPlace.x = (buttonPlace.x + dx).coerceIn(0, screen.width() - size)
             buttonPlace.y = (buttonPlace.y + dy).coerceIn(0, screen.height() - size)
+            buttonHome = buttonPlace.y
             windowManager.updateViewLayout(button, buttonPlace)
         }
+        buttonHome = buttonPlace.y
         windowManager.addView(button, buttonPlace)
+    }
+
+    /** Moves the button up or down if it covers the target, and back again when it doesn't. */
+    private fun keepClearOf(target: Rect?) {
+        val size = buttonPlace.height
+        val gap = size / 4
+        val side = Rect(buttonPlace.x, buttonHome - gap, buttonPlace.x + size, buttonHome + size + gap)
+        var y = buttonHome
+        if (target != null && Rect.intersects(side, target)) {
+            y = target.top - size - gap
+            if (y < size) y = target.bottom + gap
+        }
+        if (y != buttonPlace.y) {
+            buttonPlace.y = y
+            windowManager.updateViewLayout(button, buttonPlace)
+        }
     }
 
     private fun setMode(mode: MicButton.Mode) { button.mode = mode }
@@ -104,8 +126,8 @@ class TapJiService : AccessibilityService() {
     }
 
     /** Sends a question. Text stands in for speech in debug builds. */
-    fun ask(audio: ByteArray?, text: String) {
-        val screen = readScreen() ?: return finishTurn()
+    fun ask(audio: ByteArray?, text: String, tries: Int = 0) {
+        val screen = readScreen() ?: return lookAgain(tries, ::finishTurn) { ask(audio, text, tries + 1) }
         if (BuildConfig.DEBUG) Log.d(TAG, "SEES ${screen.pkg} ${screen.items.map { "${it.type}:${it.label}" }}")
         send(screen) { server.ask(screen, audio, text) }
     }
@@ -133,9 +155,9 @@ class TapJiService : AccessibilityService() {
         }
     }
 
-    private fun act(reply: Reply, asked: Screen) {
+    private fun act(reply: Reply, asked: Screen, tries: Int = 0) {
         reply.language?.let { language = it }
-        val now = readScreen() ?: return stopGuiding()
+        val now = readScreen() ?: return lookAgain(tries, { stopGuiding() }) { act(reply, asked, tries + 1) }
         val guidingAction = reply.action in setOf("point", "back", "scroll", "scroll_up") && !reply.final
 
         // They moved on while TapJi was thinking, so look again instead of pointing at an old screen.
@@ -158,7 +180,8 @@ class TapJiService : AccessibilityService() {
             "verdict" -> pointer.show(Pointer.Hand.NONE, null, reply.say, reply.verdict == "likely_scam", atTop = true)
             else -> pointer.show(Pointer.Hand.NONE, null, reply.say)
         }
-        if (BuildConfig.DEBUG) Log.d(TAG, "STEP ${reply.action};${reply.target.orEmpty()};${pointer.spot()};${reply.say}")
+        keepClearOf(pointer.targetBounds)
+        if (BuildConfig.DEBUG) Log.d(TAG, "STEP ${reply.action};${reply.target.orEmpty()};${pointer.spot()};${reply.verdict.orEmpty()};${reply.say}")
         // "why" and "ask" leave the task as it was.
         if (reply.action !in setOf("why", "ask")) guiding = guidingAction
         reply.audio?.let(speaker::play)
@@ -190,14 +213,32 @@ class TapJiService : AccessibilityService() {
         main.postDelayed(look, if (time - firstChange > 1_500) 0 else SETTLE_MS)
     }
 
-    private val look = Runnable {
+    private val look: Runnable = Runnable {
         if (!guiding || busy) return@Runnable
-        val now = readScreen() ?: return@Runnable stopGuiding()
+        // They're on a call, whether they made it or it came in. Not the time to talk.
+        if (getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL) {
+            speaker.stop()
+            return@Runnable stopGuiding()
+        }
+        val now = readScreen() ?: return@Runnable again()
         if (now.signature != seen) {
             pointer.clear()
             speaker.stop()
             send(now) { server.next(now) }
-        } else pointingAt?.let(now::find)?.let { pointer.moveTo(it.bounds) }
+        } else pointingAt?.let(now::find)?.let { pointer.moveTo(it.bounds); keepClearOf(it.bounds) }
+    }
+
+    /** While one page turns into another, Android briefly has no screen to give. */
+    private fun lookAgain(tries: Int, giveUp: () -> Unit, retry: () -> Unit) {
+        val mine = turn
+        if (tries >= 8 || inBlockedApp()) return giveUp()
+        main.postDelayed({ if (mine == turn) retry() }, 250)
+    }
+
+    private fun again() {
+        if (inBlockedApp()) return stopGuiding()
+        main.removeCallbacks(look)
+        main.postDelayed(look, 250)
     }
 
     // ---- The screen ----
@@ -217,8 +258,10 @@ class TapJiService : AccessibilityService() {
         return reader.read(root)
     }
 
+    private fun inBlockedApp() = ScreenReader.isBlocked(activeRoot()?.packageName?.toString().orEmpty())
+
     private fun hideInBlockedApps() {
-        val hide = ScreenReader.isBlocked(activeRoot()?.packageName?.toString().orEmpty())
+        val hide = inBlockedApp()
         button.visibility = if (hide) View.GONE else View.VISIBLE
         if (!hide) return
         turn++

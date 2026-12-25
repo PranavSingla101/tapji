@@ -7,6 +7,7 @@ from the English line.
 LINES = {
     "hi-IN": {
         "point": "{label} दबाइए।",
+        "here": "यहाँ दबाइए।",
         "back": "कोई बात नहीं। पीछे जाइए।",
         "scroll": "स्क्रीन को ऊपर की तरफ़ खिसकाइए।",
         "scroll_up": "स्क्रीन को नीचे की तरफ़ खिसकाइए।",
@@ -19,6 +20,7 @@ LINES = {
     },
     "pa-IN": {
         "point": "{label} ਦਬਾਓ।",
+        "here": "ਇੱਥੇ ਦਬਾਓ।",
         "back": "ਕੋਈ ਗੱਲ ਨਹੀਂ। ਪਿੱਛੇ ਜਾਓ।",
         "scroll": "ਸਕ੍ਰੀਨ ਨੂੰ ਉੱਪਰ ਵੱਲ ਖਿਸਕਾਓ।",
         "scroll_up": "ਸਕ੍ਰੀਨ ਨੂੰ ਹੇਠਾਂ ਵੱਲ ਖਿਸਕਾਓ।",
@@ -31,6 +33,7 @@ LINES = {
     },
     "en-IN": {
         "point": "Press {label}.",
+        "here": "Press here.",
         "back": "No problem. Go back.",
         "scroll": "Slide the screen up.",
         "scroll_up": "Slide the screen down.",

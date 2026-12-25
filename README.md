@@ -34,15 +34,15 @@ There's a clickable sketch in [screens.html](screens.html). Download it and open
 | Server | Works. Chooses the right next step in 22 of 25 cases, on ten screens saved from the emulator |
 | Android app | First version works: floating button, pointing finger, voice |
 
-Tried on a virtual Pixel 8 with Android 15, a few times each:
+On a virtual Pixel 8 with Android 15, a test script plays the parent: it asks in different words, presses only what TapJi points at, sometimes presses the wrong thing, and checks that the phone really changed. The questions are typed, not spoken.
 
-| Task | Status |
+| Task | Result |
 |---|---|
-| Change the brightness | Works, including after a wrong press |
-| Make the text bigger | Works |
-| Call someone | Not started |
+| Change the brightness | 3 of 3, including one wrong press |
+| Make the text bigger | 3 of 3, including one wrong press |
+| Call someone | 3 of 3 |
 | Find the app that sends money | Built, not tried with a payment app installed |
-| Check whether a message looks like a scam | Works. In a separate test of 20 made-up messages, it flagged all 10 scams and none of the normal ones |
+| Check whether a message looks like a scam | 3 of 3. In a separate test of 20 made-up messages, it flagged all 10 scams and none of the normal ones |
 | Send a photo on WhatsApp | Not started |
 
 ## Built on Sarvam
@@ -133,6 +133,14 @@ To speak to the emulator, open its Extended controls, choose Microphone, and tur
 ```bash
 adb shell "am broadcast -n app.tapji/.DebugAsk -a app.tapji.ASK --es text 'the screen is too bright'"
 ```
+
+To run the same test as the table above, with the server running and the app switched on (`brightness`, `bigger`, `scam` or `call`, and how many times):
+
+```bash
+python3 tests/phone_test.py brightness 3
+```
+
+`scam` needs a test message from 9000000000 in the Messages app, and `call` needs a contact named Rahul.
 
 For a real phone connected by USB, run `adb reverse tcp:8000 tcp:8000`, then install with `./gradlew installDebug -PtapjiServer=http://localhost:8000`. This hasn't been tried yet.
 

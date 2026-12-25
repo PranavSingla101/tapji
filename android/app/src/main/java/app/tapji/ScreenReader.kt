@@ -13,6 +13,8 @@ data class Item(
     val type: String,
     val clickable: Boolean,
     val checked: Boolean?,
+    /** False when the label is only there for screen readers, so the parent can't see it. */
+    val visible: Boolean,
     val bounds: Rect,
 )
 
@@ -36,7 +38,7 @@ data class Screen(
         .put("can_scroll_down", canScrollDown).put("can_scroll_up", canScrollUp)
         .put("items", JSONArray(items.map {
             JSONObject().put("id", it.id).put("label", it.label).put("type", it.type)
-                .put("clickable", it.clickable).put("checked", it.checked ?: JSONObject.NULL)
+                .put("clickable", it.clickable).put("checked", it.checked ?: JSONObject.NULL).put("visible", it.visible)
         }))
 }
 
@@ -48,11 +50,11 @@ class ScreenReader(private val homePackage: String?) {
         var down = false
         var up = false
 
-        fun add(node: AccessibilityNodeInfo, label: String, type: String, clickable: Boolean, checked: Boolean? = null) {
+        fun add(node: AccessibilityNodeInfo, label: String, type: String, clickable: Boolean, checked: Boolean? = null, visible: Boolean = true) {
             if (label.isBlank() || items.size >= MAX_ITEMS) return
             val bounds = Rect().also(node::getBoundsInScreen)
             if (bounds.isEmpty) return
-            items += Item(items.size + 1, CODE.replace(label.trim().take(200), "####"), type, clickable, checked, bounds)
+            items += Item(items.size + 1, CODE.replace(label.trim().take(200), "####"), type, clickable, checked, visible, bounds)
         }
 
         fun walk(node: AccessibilityNodeInfo, insideButton: Boolean) {
@@ -66,7 +68,8 @@ class ScreenReader(private val homePackage: String?) {
                 slider -> { add(node, ownLabel(node).ifBlank { "Slider" }, "slider", false); return }
                 node.isClickable -> {
                     val switch = findSwitch(node)
-                    add(node, labels(node).firstOrNull().orEmpty(), if (switch != null) "switch" else "button", true, switch)
+                    val words = visibleWords(node)
+                    add(node, words ?: hiddenLabel(node).orEmpty(), if (switch != null) "switch" else "button", true, switch, words != null)
                 }
                 !insideButton -> add(node, ownLabel(node), "text", false)
             }
@@ -84,13 +87,16 @@ class ScreenReader(private val homePackage: String?) {
     private fun ownLabel(node: AccessibilityNodeInfo): String =
         node.text?.toString()?.ifBlank { null } ?: node.contentDescription?.toString().orEmpty()
 
-    /** A row's own label, then its text, without going into buttons inside it. */
-    private fun labels(node: AccessibilityNodeInfo): List<String> {
-        val own = ownLabel(node)
-        if (own.isNotBlank()) return listOf(own)
-        return (0 until node.childCount).mapNotNull(node::getChild)
-            .filter { !it.isClickable && !it.isPassword && it.isVisibleToUser }.flatMap(::labels)
-    }
+    /** The first words shown on a button or row, without going into buttons inside it. */
+    private fun visibleWords(node: AccessibilityNodeInfo): String? =
+        node.text?.toString()?.ifBlank { null } ?: parts(node).firstNotNullOfOrNull(::visibleWords)
+
+    /** What a screen reader would say for an icon with no words. */
+    private fun hiddenLabel(node: AccessibilityNodeInfo): String? =
+        node.contentDescription?.toString()?.ifBlank { null } ?: parts(node).firstNotNullOfOrNull(::hiddenLabel)
+
+    private fun parts(node: AccessibilityNodeInfo): List<AccessibilityNodeInfo> =
+        (0 until node.childCount).mapNotNull(node::getChild).filter { !it.isClickable && !it.isPassword && it.isVisibleToUser }
 
     private fun findSwitch(node: AccessibilityNodeInfo): Boolean? {
         if (node.isCheckable) return node.isChecked

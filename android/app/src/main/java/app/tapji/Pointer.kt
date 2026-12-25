@@ -62,6 +62,8 @@ class Pointer(context: Context) : View(context) {
     /** New words, same finger. Used when they ask why. */
     fun say(caption: String) { this.caption = caption; warning = false; visibility = VISIBLE; invalidate() }
 
+    val targetBounds: Rect? get() = target
+
     fun moveTo(bounds: Rect) { if (bounds != target) { target = bounds; invalidate() } }
 
     /** Where the finger points, for the debug log. */

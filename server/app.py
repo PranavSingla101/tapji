@@ -50,6 +50,7 @@ class Item(BaseModel):
     clickable: bool = False
     password: bool = False
     checked: bool | None = None  # switches only
+    visible: bool = True  # False if the label is only for screen readers
 
 
 class Screen(BaseModel):
@@ -142,7 +143,9 @@ async def guide(s: Session, screen: Screen, items: list[dict]) -> dict:
             s.switch = (target["label"], target["checked"]) if target["checked"] is not None else None
             s.history.append(f"pointed at {target['label']}")
             s.sent_to = target["label"]
-            return await reply(s, "point", await say_line(s, "point", target["label"]), target)
+            # Never name a button by words they can't see.
+            say = await say_line(s, "point" if target["visible"] else "here", target["label"])
+            return await reply(s, "point", say, target)
 
     # A page named after the button they were sent to is the right page.
     arrived = bool(s.sent_to) and s.sent_to.lower() == screen.app.lower()

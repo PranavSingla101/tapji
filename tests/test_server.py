@@ -20,7 +20,7 @@ def screen(*labels, package="com.android.settings", **about):
 
 
 def button(n, label, **extra):
-    return {"id": n, "label": label, "type": "button", "clickable": True, "checked": None, **extra}
+    return {"id": n, "label": label, "type": "button", "clickable": True, "checked": None, "visible": True, **extra}
 
 
 NOTHING_HERE = (None, 0.9, "wrong")
@@ -99,6 +99,13 @@ def test_looks_elsewhere_instead_of_guessing(models):
 def test_goes_back_from_a_wrong_page_even_if_it_scrolls(models):
     models["steps"] = [NOTHING_HERE]
     assert ask(screen("Battery Saver", can_scroll_down=True))["action"] == "back"
+
+
+def test_does_not_name_a_button_by_words_nobody_can_see(models):
+    s = screen("Make larger")
+    s["items"][0]["visible"] = False
+    models["steps"] = [(button(1, "Make larger"), 0.9, "right")]
+    assert ask(s, language="en-IN")["say"] == "Press here."
 
 
 def test_trusts_the_page_it_sent_them_to(models):

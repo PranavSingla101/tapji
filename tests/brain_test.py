@@ -141,7 +141,6 @@ async def one(name, goal, history=(), said="", last="", active=True):
             continue
         told, on = step
         s.history.append({"on": on, "told": told, "they": [f"pressed {told.partition(' ')[2]}"] if "point" in told else ["did it"]})
-        s.tried[(f"{screen.package}/{screen.app}", *told.partition(" ")[::2])] += 1
     s.talk = [{"tapji": last}] if last else []
     if said:
         s.talk.append({"person": said})

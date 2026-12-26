@@ -226,7 +226,7 @@ class TapJiService : AccessibilityService() {
     private fun act(reply: Reply, asked: Screen, tries: Int = 0) {
         reply.language?.let { language = it }
         val now = readScreen() ?: return lookAgain(tries, { stopGuiding() }) { act(reply, asked, tries + 1) }
-        val goesOn = reply.action in setOf("point", "type", "back", "home", "scroll", "scroll_up") && !reply.final
+        val goesOn = reply.action in setOf("point", "type", "back", "home", "scroll", "scroll_up", "stuck") && !reply.final
         val same = now.signature == asked.signature
         val meant = asked.byId(reply.targetId)
         val item = when {
@@ -324,7 +324,7 @@ class TapJiService : AccessibilityService() {
             else -> return
         }
         if (happened.lastOrNull() != what && happened.size < 12) happened += what
-        // If a press changes nothing on screen, say so and think again.
+        // If a press changes nothing on screen, think again. The server works out whether a setting changed.
         if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED && !busy && !typing) {
             if (what == "pressed ${pointingAt?.label}") pointingAt = null
             main.removeCallbacks(nothingChanged)
@@ -336,7 +336,6 @@ class TapJiService : AccessibilityService() {
         if (!guiding || busy || typing) return@Runnable
         val now = readScreen() ?: return@Runnable
         if (now.signature != seen) return@Runnable
-        happened += "nothing on the screen changed after that"
         send(now) { server.next(it) }
     }
 

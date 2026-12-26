@@ -1,6 +1,7 @@
 package app.tapji
 
 import android.app.NotificationManager
+import android.app.UiModeManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -14,6 +15,7 @@ import android.os.StatFs
 import android.provider.Settings
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.roundToInt
 
 /**
  * Facts about the phone itself: the apps it has, and how it's set. With these TapJi can tell that no
@@ -41,9 +43,14 @@ class Phone(private val context: Context) {
 
         fact("brightness") { "${Settings.System.getInt(files, Settings.System.SCREEN_BRIGHTNESS) * 100 / 255}%" }
         fact("automatic brightness") { onOff(Settings.System.getInt(files, Settings.System.SCREEN_BRIGHTNESS_MODE) == 1) }
-        fact("text size") { "${(context.resources.configuration.fontScale * 100).toInt()}% of normal" }
+        // Straight from the settings, because the app's own copies of these two are a few seconds late.
+        fact("text size") { "${(Settings.System.getFloat(files, Settings.System.FONT_SCALE, 1f) * 100).roundToInt()}% of normal" }
         fact("dark mode") {
-            onOff(context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
+            when (context.getSystemService(UiModeManager::class.java).nightMode) {
+                UiModeManager.MODE_NIGHT_YES -> "on"
+                UiModeManager.MODE_NIGHT_NO -> "off"
+                else -> onOff(context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
+            }
         }
         fact("screen turns when tilted") { onOff(Settings.System.getInt(files, Settings.System.ACCELEROMETER_ROTATION) == 1) }
         fact("ringer") {

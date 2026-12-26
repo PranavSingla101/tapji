@@ -22,12 +22,13 @@ Most families have one person who answers these questions, usually over the phon
 2. Say the problem in your own words. You don't need to know what the setting is called.
 3. A finger points at what to press, and a voice says it: "Display dabaiye."
 4. Press it. The finger moves to the next step.
-5. On the last screen, TapJi explains what the control does.
+5. On the last screen, TapJi explains the control. If a press changed the setting, it stops pointing and asks: "Is it okay now?"
 
 **Pressed the wrong thing?** It says "no problem" and carries on from there.
 **Want to know why?** Ask, and it explains that step.
 **Scrolled past it?** It remembers what went by, and tells you which way to slide.
-**Sorted?** Say "it's done" or "thank you", and it stops.
+**Sorted?** Say "it's done" or "thank you", and it stops. It asks rather than claiming a job is done, unless it saw proof, such as a message being sent.
+**Stuck?** It asks what you can see before giving up.
 
 There's a clickable sketch in [screens.html](screens.html). Download it and open it in a browser.
 
@@ -35,19 +36,19 @@ There's a clickable sketch in [screens.html](screens.html). Download it and open
 
 | Part | Status |
 |---|---|
-| Server | Works. On screens saved from the emulator, it chose the right next step in 33 of 33 cases and followed a conversation in 27 of 28 |
+| Server | Works. On screens saved from the emulator, it chose the right next step in 33 of 33 cases and followed a conversation in 27 of 28. Not repeated since the latest change |
 | Android app | First version works: floating button, pointing finger, voice |
 
-On a virtual Pixel 8 with Android 15, a test script plays the parent: it asks in different words, presses only what TapJi points at, sometimes presses the wrong thing, and checks that the phone really changed. Those questions are typed, not spoken. One person has also spoken to it in Hindi, and it understood every word.
+On a virtual Pixel 8 with Android 15, a test script plays the parent: it asks in different words, presses only what TapJi points at, sometimes presses the wrong thing, and checks that the phone really changed. For brightness and text size, it also checks that nothing else changed and that TapJi stopped. Those questions are typed, not spoken. One person has also spoken to it in Hindi, and it understood every word.
 
 | Task | Result |
 |---|---|
-| Send someone a message | 3 of 3 |
+| Send someone a message | 3 of 3, not repeated since TapJi started asking "is it sorted?" |
 | Change the brightness | 3 of 3, including one wrong press |
-| Make the text bigger | 3 of 3, including one wrong press (first design) |
-| Call someone | 3 of 3 |
+| Make the text bigger | 3 of 3, including one wrong press |
+| Call someone | 3 of 3, not repeated since the same change |
 | Find the app that sends money | Built, not tried with a payment app installed |
-| Check whether a message looks like a scam | 3 of 3 (first design). In a separate test of 20 made-up messages, it flagged all 10 scams and none of the normal ones |
+| Check whether a message looks like a scam | 3 of 3, always the same message, not repeated since the same change. In a separate test of 20 made-up messages, it flagged all 10 scams and none of the normal ones |
 | Send a photo on WhatsApp | Not started |
 
 ## Built on Sarvam

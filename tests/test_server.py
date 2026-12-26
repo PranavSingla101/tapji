@@ -85,9 +85,9 @@ def test_points_then_remembers_what_happened(models):
 
 
 def test_works_out_a_press_the_app_did_not_report(models):
-    models["ideas"] = [idea("point", 1, "SMS", "Press SMS."), idea("done", say="It's sent.")]
+    models["ideas"] = [idea("point", 1, "SMS", "Press SMS."), idea("back", say="Go back.")]
     ask(screen("SMS"))
-    assert go_next(screen("Rahul"))["action"] == "done"
+    go_next(screen("Rahul"))
     assert "pressed 'SMS'" in models["facts"][1]["what_happened"][0]["they"][0]
 
 
@@ -178,12 +178,138 @@ def test_shows_only_settings_that_changed(models):
     assert models["facts"][1]["phone_at_start"] == {"brightness": "78%"}
 
 
+# ---- The truth about each step ----
+
+def text_page(size="100% of normal", **more):
+    return screen("Make larger", "Bold text", phone={"now": {"text size": size, "battery": "80%"}}, **more)
+
+
+BIGGER = idea("point", 1, "Make larger", "Press Make larger.", setting="text size")
+
+
+def test_a_wrong_press_is_not_taken_for_the_right_one(models):
+    models["ideas"] = [idea("point", 1, "Display", "Press Display."), idea("back", say="Go back.")]
+    ask(screen("Display"))
+    go_next(screen("Volume", happened=["pressed Sound"]))
+    assert models["facts"][-1]["what_happened"][0]["they"] == ["pressed Sound"]
+
+
+def test_a_switch_turning_on_is_a_change(models):
+    models["ideas"] = [idea("point", 1, "Wi-Fi", "Press Wi-Fi."), idea("back", say="Go back.")]
+    off, on = screen("Wi-Fi", "Bluetooth"), screen("Wi-Fi", "Bluetooth")
+    off["items"][0].update(type="switch", checked=False)
+    on["items"][0].update(type="switch", checked=True)
+    ask(off)
+    go_next(on)
+    assert models["facts"][-1]["what_happened"][0]["then"] == {"appeared": ["Wi-Fi (on)"], "went_away": ["Wi-Fi (off)"]}
+
+
+def test_a_setting_that_changed_is_never_called_nothing(models):
+    models["ideas"] = [idea("point", 1, "Make larger", "Press Make larger."), idea("back", say="Go back.")]
+    ask(text_page())
+    go_next(text_page("115% of normal", happened=["pressed Make larger"]))
+    step = models["facts"][-1]["what_happened"][0]
+    assert step["then"] == "only a setting changed" and "115%" in step["settings_changed"]["text size"]
+
+
+def test_the_battery_going_down_is_not_a_change(models):
+    models["ideas"] = [idea("point", 1, "Display", "Press Display."), idea("back", say="Go back.")]
+    ask(screen("Display", phone={"now": {"battery": "80%"}}))
+    go_next(screen("Display", phone={"now": {"battery": "79%"}}))
+    step = models["facts"][-1]["what_happened"][0]
+    assert step["then"] == "nothing changed" and "settings_changed" not in step
+
+
+# ---- They decide when it's finished ----
+
+def test_asks_if_it_is_okay_once_the_setting_changes(models):
+    models["ideas"] = [BIGGER]
+    ask(text_page(), "letters are too small")
+    r = go_next(text_page("115% of normal", happened=["pressed Make larger"]))
+    assert (r["action"], r["target"], r["say"]) == ("check", None, "That's changed. Is it okay now?")
+    assert len(models["facts"]) == 1 and not tapji.sessions["a"].active
+
+
+def test_wanting_more_carries_on_and_asks_again(models):
+    models["ideas"] = [BIGGER, idea("point", 1, "Make larger", "Press Make larger.")]
+    ask(text_page(), "letters are too small")
+    go_next(text_page("115% of normal"))
+    assert ask(text_page("115% of normal"), "a bit more")["action"] == "point"
+    assert go_next(text_page("130% of normal"))["action"] == "check"
+
+
+def test_another_setting_changing_does_not_end_it(models):
+    models["ideas"] = [BIGGER, idea("back", say="Go back.")]
+    ask(screen("Make larger", phone={"now": {"text size": "100%", "dark mode": "off"}}))
+    assert go_next(screen("Make larger", phone={"now": {"text size": "100%", "dark mode": "on"}}))["action"] == "back"
+
+
+def test_brightness_that_moves_by_itself_does_not_end_it(models):
+    models["ideas"] = [idea("point", 1, "Display", "Press Display.", setting="brightness"), idea("back", say="Go back.")]
+    ask(screen("Display", phone={"now": {"brightness": "50%", "automatic brightness": "on"}}))
+    assert go_next(screen("Display", phone={"now": {"brightness": "40%", "automatic brightness": "on"}}))["action"] == "back"
+
+
+def test_asks_instead_of_claiming_it_is_done(models):
+    models["ideas"] = [idea("point", 1, "Photos", "Press Photos."), idea("done", say="Your photos are open."), idea("done", say="Good.")]
+    ask(screen("Photos"), "show my photos")
+    r = go_next(screen("Albums"))
+    assert (r["action"], r["say"]) == ("check", "Is it sorted now?")
+    assert ask(screen("Albums"), "yes")["action"] == "done"
+
+
+# ---- Going round in circles ----
+
+def test_three_pages_with_a_next_button_are_fine(models):
+    models["ideas"] = [idea("point", 1, "Next", "Press Next.")] * 4
+    ask(screen("Next", "Welcome"))
+    assert [go_next(screen("Next", page))["action"] for page in ("Your name", "Your photo", "All set")] == ["point"] * 3
+
+
+def test_stops_repeating_a_step_that_failed_twice_and_asks(models):
+    press = idea("point", 1, "Next", "Press Next.")
+    models["ideas"] = [press, press, press, press, press]
+    where = screen("Next", "Welcome", happened=["pressed Next"])
+    ask(screen("Next", "Welcome"))
+    assert go_next(where)["action"] == "point"
+    r = go_next(where)
+    assert r["action"] == "stuck" and "What do you see" in r["say"] and tapji.sessions["a"].active
+    assert go_next(where)["action"] == "stop"
+
+
+def test_two_buttons_with_one_name_are_different_steps(models):
+    models["ideas"] = [idea("point", 1, "Make larger", "Press here.")] * 2 + [idea("point", 2, "Make larger", "Press here.")]
+    where = screen("Make larger", "Make larger", happened=["pressed Make larger"])
+    ask(where)
+    go_next(where)
+    assert go_next(where)["target"]["id"] == 2
+
+
+def test_wrong_presses_do_not_use_up_the_right_step(models):
+    right, back = idea("point", 1, "Display", "Press Display."), idea("back", say="Go back.")
+    models["ideas"] = [right, back, right, back, right]
+    ask(screen("Display", "Sound"))
+    for _ in range(2):
+        go_next(screen("Volume", happened=["pressed Sound"]))
+        r = go_next(screen("Display", "Sound", happened=["pressed Navigate up"]))
+    assert r["target"]["label"] == "Display"
+
+
+def test_asking_why_is_not_a_failed_step(models):
+    models["ideas"] = [idea("point", 1, "Display", "Press Display.")] + [idea("answer", say="Brightness is in there.")] * 3
+    ask(screen("Display"))
+    for _ in range(3):
+        ask(screen("Display"), "why?", in_task=True)
+    assert models["facts"][1]["what_happened"][0]["they"] == ["haven't done it yet"]
+    assert not tapji.sessions["a"].tried
+
+
 # ---- Checking the brain ----
 
 def test_never_points_at_something_that_is_not_there(models):
     models["ideas"] = [idea("point", 9, "Display")] * 3
     r = ask(screen("Battery"))
-    assert r["target"] is None and r["action"] == "stop"
+    assert r["target"] is None and r["action"] == "stuck"
     assert "Display" in models["problems"][1]
 
 

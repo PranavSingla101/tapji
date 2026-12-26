@@ -1,6 +1,8 @@
 """Plays the parent on an emulator: asks a question, presses only what TapJi points at, and
 checks that the phone really changed. Sometimes presses the wrong thing on purpose.
 
+A run only passes if the right thing changed, nothing else did, and TapJi then stopped.
+
 Needs the server running, and the debug app installed and switched on.
 Run from the repo folder: python3 tests/phone_test.py brightness 10
 
@@ -44,6 +46,32 @@ def setting(name):
     return float(value) if re.fullmatch(r"[\d.]+", value) else 1.0
 
 
+def all_settings():
+    """Every setting on the phone. They don't move by themselves on an emulator."""
+    return {(space, line.partition("=")[0]): line.partition("=")[2] for space in ("system", "secure", "global")
+            for line in shell(f"settings list {space}").splitlines()}
+
+
+def finish(steps, before, *allowed, ends=("check", "done", "explain")):
+    """What went wrong at the end. Puts back anything that shouldn't have changed."""
+    problems = [] if steps and steps[-1][0] in ends else ["never finished"]
+    count = len(steps_so_far())
+    time.sleep(4)
+    if len(steps_so_far()) > count:
+        problems.append("kept going after it finished")
+    after = all_settings()
+    for space, name in sorted(before.keys() | after.keys()):
+        old, new = before.get((space, name)), after.get((space, name))
+        if old != new and name not in allowed:
+            problems.append(f"also changed {name}")
+            shell(f"settings put {space} {name} '{old}'" if old is not None else f"settings delete {space} {name}")
+    return problems
+
+
+def steps_so_far():
+    return re.findall(r"STEP (.*)", adb("logcat", "-d", "-s", "TapJi:D"))
+
+
 def home():
     shell("input keyevent WAKEUP; am force-stop com.android.settings; input keyevent HOME")
     time.sleep(0.8)
@@ -51,7 +79,7 @@ def home():
     time.sleep(1.2)
 
 
-def follow(question, wrong_at=None, stop=lambda step: False, flick=False, writes=""):
+def follow(question, wrong_at=None, flick=False, writes=""):
     """Follows TapJi until it finishes. Returns every step it gave."""
     shell("am broadcast -n app.tapji/.DebugAsk -a app.tapji.FORGET")
     adb("logcat", "-c")
@@ -59,7 +87,7 @@ def follow(question, wrong_at=None, stop=lambda step: False, flick=False, writes
     shell(f"am broadcast -n app.tapji/.DebugAsk -a app.tapji.ASK --es text '{quoted}'")
     steps, last, slipped = [], time.time(), False
     while len(steps) < 21 and time.time() - last < 12:
-        lines = re.findall(r"STEP (.*)", adb("logcat", "-d", "-s", "TapJi:D"))
+        lines = steps_so_far()
         if len(lines) <= len(steps):
             time.sleep(0.15)
             continue
@@ -67,7 +95,7 @@ def follow(question, wrong_at=None, stop=lambda step: False, flick=False, writes
         steps.append((action, target, spot, verdict, say, time.time() - last))
         time.sleep(0.5)
         last = time.time()
-        if action in ("explain", "stop", "done", "verdict", "answer", "blocked") or stop(steps[-1]):
+        if action in ("explain", "stop", "done", "verdict", "answer", "blocked", "check", "stuck"):
             break
         if wrong_at and action == "point" and target == wrong_at[0] and not slipped:
             slipped = True
@@ -91,27 +119,32 @@ def follow(question, wrong_at=None, stop=lambda step: False, flick=False, writes
 def brightness(n):
     shell("settings put system screen_brightness_mode 0; settings put system screen_brightness 200")
     home()
-    before = setting("screen_brightness")
+    before, was = setting("screen_brightness"), all_settings()
     steps, slipped = follow(BRIGHT[n % 5], wrong_at=("Display & touch", -240) if n % 3 == 2 else None, flick=n % 3 == 1)
     if steps and steps[-1][0] == "explain" and steps[-1][2]:
         x, y = steps[-1][2].split(",")
         shell(f"input swipe {int(x) + 250} {y} 250 {y} 400")
         time.sleep(0.6)
-    return setting("screen_brightness") < before, steps, slipped
+    problems = finish(steps, was, "screen_brightness", "screen_brightness_float")
+    if not setting("screen_brightness") < before:
+        problems.append("no dimmer")
+    return problems, steps, slipped
 
 
 def bigger(n):
     shell("settings put system font_scale 1.0")
     home()
-    steps, slipped = follow(BIGGER[n % 5], wrong_at=("Display & touch", -240) if n % 3 == 2 else None, flick=n % 3 == 1,
-                            stop=lambda s: s[1] == "Make larger")
-    if steps and steps[-1][2]:
+    was = all_settings()
+    steps, slipped = follow(BIGGER[n % 5], wrong_at=("Display & touch", -240) if n % 3 == 2 else None, flick=n % 3 == 1)
+    if steps and steps[-1][0] == "explain" and steps[-1][2]:  # it left them at the slider
         x, y = steps[-1][2].split(",")
-        shell(f"input tap {x} {y}" if steps[-1][1] == "Make larger" else f"input tap {int(x) + 200} {y}")
+        shell(f"input tap {int(x) + 200} {y}")
         time.sleep(1)
-    grew = setting("font_scale") > 1.0
+    problems = finish(steps, was, "font_scale")
+    if not setting("font_scale") > 1.0:
+        problems.append("no bigger")
     shell("settings put system font_scale 1.0")
-    return grew, steps, slipped
+    return problems, steps, slipped
 
 
 def scam(n):
@@ -120,7 +153,7 @@ def scam(n):
     shell("am start -a android.intent.action.SENDTO -d sms:9000000000")
     time.sleep(2)
     steps, _ = follow(SCAM[n % 5])
-    return bool(steps) and steps[-1][3] == "likely_scam", steps, False
+    return [] if steps and steps[-1][3] == "likely_scam" else ["didn't warn"], steps, False
 
 
 def sent():
@@ -140,7 +173,8 @@ def message(n):
     before = sent()
     steps, _ = follow(MESSAGE[n % 5], writes=f"Sab theek hai {n + 1}")
     time.sleep(1)
-    return sent() == before + 1 and steps[-1][0] == "done", steps, False
+    problems = [] if steps and steps[-1][0] == "done" else ["never finished"]
+    return problems + ([] if sent() == before + 1 else [f"sent {sent() - before}"]), steps, False
 
 
 def in_call():
@@ -164,18 +198,18 @@ def call(n):
     ringing = in_call()
     hang_up()
     shell("input keyevent WAKEUP")
-    return ringing, steps, False
+    return [] if ringing else ["no call"], steps, False
 
 
 def main():
     task, times = sys.argv[1], int(sys.argv[2])
     passed, waits = 0, []
     for n in range(times):
-        ok, steps, slipped = globals()[task](n)
-        passed += ok
+        problems, steps, slipped = globals()[task](n)
+        passed += not problems
         waits += [s[5] for s in steps[1:]]
         path = " > ".join(f"{s[0]} for {s[1]}" if s[1] and s[0].startswith("scroll") else s[1] or s[0] for s in steps)
-        print(f"{'ok ' if ok else 'BAD'} {n + 1:2} {'(wrong press) ' if slipped else ''}{path}", flush=True)
+        print(f"{'BAD' if problems else 'ok '} {n + 1:2} {'(wrong press) ' if slipped else ''}{path}{': ' if problems else ''}{', '.join(problems)}", flush=True)
     print(f"{task}: {passed}/{times}" + (f", {sum(waits) / len(waits):.1f}s between steps" if waits else ""), flush=True)
 
 

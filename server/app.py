@@ -6,6 +6,7 @@ brain.py thinks, checks.py checks, and this file keeps track of the task.
 import asyncio
 import logging
 import os
+import re
 from collections import Counter, OrderedDict
 from dataclasses import dataclass, field
 
@@ -27,6 +28,8 @@ MAX_STEPS = 25
 TRIES = 3  # chances the brain gets to suggest something usable
 MAX_SESSIONS = 200
 MAX_AUDIO = 3_000_000
+DRIFTS = {"battery", "free space", "internet"}  # facts that change without anyone touching them
+CLOCK = re.compile(r"\d{1,2}:\d{2}")
 
 VERDICTS = {
     "likely_scam": "Shows clear signs of a scam: threats, urgency, prizes, strange links or "
@@ -97,8 +100,12 @@ class Session:
     talk: list[dict] = field(default_factory=list)
     history: list[dict] = field(default_factory=list)  # what was suggested, what they did, where it led
     left: str = ""  # the brain's own note of what remains
-    labels: list[tuple[str, str]] = field(default_factory=list)  # what was on the last screen
-    tried: Counter = field(default_factory=Counter)
+    labels: list[tuple] = field(default_factory=list)  # what was on the last screen
+    facts: dict[str, str] = field(default_factory=dict)  # how the phone was set then
+    setting: str = ""  # the setting this task is about, such as "text size"
+    last: tuple | None = None  # the last step, and the screen it was given on
+    tried: Counter = field(default_factory=Counter)  # steps that led back to the same screen
+    stuck: int = 0
     at_start: dict[str, str] = field(default_factory=dict)  # how the phone was set when they asked
 
 
@@ -160,35 +167,60 @@ def debug(*words) -> None:
 
 def start(s: Session, goal: str, screen: Screen) -> None:
     s.goal, s.history, s.left, s.tried, s.at_start = goal, [], "", Counter(), screen.phone.now
+    s.setting, s.last = "", None
 
 
-def catch_up(s: Session, screen: Screen, items: list[dict]) -> None:
-    """Notes what they did after the last suggestion, and what changed because of it."""
+def looks_like(items: list[dict]) -> frozenset:
+    """What makes this screen this screen. Clocks don't count, nor do words read from the picture, which can be
+    read differently each time, unless the picture is all there is."""
+    solid = [i for i in items if i["type"] != "words"] or items
+    return frozenset((i["type"], CLOCK.sub("", i["label"]), i["checked"]) for i in solid)
+
+
+def step_key(items: list[dict], action: str, target: dict | None) -> tuple:
+    """One step on one screen. Two buttons with the same name are different steps."""
+    same = [i["id"] for i in items if target and i["label"] == target["label"]]
+    return looks_like(items), action, target["label"] if target else "", same.index(target["id"]) if target else 0
+
+
+def catch_up(s: Session, screen: Screen, items: list[dict], said: str = "") -> dict[str, str]:
+    """Notes what they did after the last suggestion, and what changed because of it. Returns the settings that changed."""
     # The kind counts too: words being written and the same words once sent are different things.
-    now = [(i["type"], i["label"]) for i in items]
+    now = [(i["type"], i["label"] + {True: " (on)", False: " (off)"}.get(i["checked"], "")) for i in items]
     before, s.labels = s.labels, now
+    was, s.facts = s.facts, screen.phone.now
+    changed = {k: f"{was[k]}, now {v}" for k, v in s.facts.items() if k not in DRIFTS and was.get(k, v) != v}
     if not s.history or "they" in s.history[-1]:
-        if screen.happened:
-            s.history.append({"they": screen.happened})
-        return
+        if screen.happened or changed:
+            s.history.append({"they": screen.happened, **({"settings_changed": changed} if changed else {})})
+        return changed
     last = s.history[-1]
     did = list(screen.happened)
     # Some apps don't report presses. If the button has gone, that's how we know.
     kind, _, name = last["told"].partition(" ")
-    if kind == "point" and name and name not in [label for _, label in now] and not any(name in what for what in did):
+    pressed = [what for what in did if what.startswith("pressed ") and what != "pressed something without a name"]
+    if kind == "point" and name and name not in [i["label"] for i in items] and not pressed:
         did.append(f"pressed '{name}'")
-    last["they"] = did or ["did something, not seen what"]
     # Counted, because a new message can say the same as an old one.
     came, went = list((Counter(now) - Counter(before)).elements()), list((Counter(before) - Counter(now)).elements())
+    waiting = bool(said) and not (did or came or went or changed)
+    last["they"] = did or (["haven't done it yet"] if waiting else ["did something, not seen what"])
     if len(went) * 2 > len(before):
         last["then"] = "a different page opened"
     elif came or went:
         last["then"] = {"appeared": [label for _, label in came[:8]], "went_away": [label for _, label in went[:8]]}
     else:
-        last["then"] = "nothing changed"
+        last["then"] = "only a setting changed" if changed else "nothing changed"
+    if changed:
+        last["settings_changed"] = changed
+    elif s.last and not waiting:
+        # A wrong press says little about the step itself, so it only counts half.
+        s.tried[s.last] += 0.5 if kind == "point" and pressed and not any(name in what for what in pressed) else 1
+    s.last = None
     wrote = any(h.get("told", "").startswith("type") for h in s.history[-4:-1])
     if kind == "point" and wrote and any(checks.is_writing_box({"type": t, "label": label}) for t, label in came):
         last["meaning"] = "The writing box is empty again, because what they wrote has been sent."
+    return changed
 
 
 def what_is_known(s: Session, screen: Screen, items: list[dict], said: str) -> dict:
@@ -223,8 +255,13 @@ async def guide(s: Session, screen: Screen, said: str = "") -> dict:
     if checks.asks_for_money_details(items):
         s.active = False
         return await reply(s, "stop", await say_line(s, "money_page"))
-    catch_up(s, screen, items)
+    changed = catch_up(s, screen, items, said)
     debug("SAW", s.history[-1:])
+    # What they asked about has changed. Only they know whether it's enough, so stop pointing and ask.
+    by_itself = s.setting == "brightness" and s.facts.get("automatic brightness") == "on"
+    if s.setting in changed and not said and not by_itself:
+        s.active = False
+        return await reply(s, "check", await say_line(s, "check"))
     if len(s.history) >= MAX_STEPS and not said:
         s.active = False
         return await reply(s, "stop", await say_line(s, "lost"))
@@ -241,7 +278,14 @@ async def guide(s: Session, screen: Screen, said: str = "") -> dict:
         except checks.Refused as refused:
             problem = str(refused)
             debug("REFUSED", problem)
-    s.active = False
+    # Out of ideas. Ask them once what they see, and stop if that doesn't help either.
+    if said and not s.active:
+        start(s, said, screen)
+    s.stuck += 1
+    s.active = s.stuck < 2
+    if s.active:
+        return await reply(s, "stuck", await say_line(s, "stuck"))
+    s.stuck = 0
     return await reply(s, "stop", await say_line(s, "lost"))
 
 
@@ -250,28 +294,35 @@ async def carry_out(s: Session, screen: Screen, items: list[dict], said: str, id
     action = idea["action"]
     fresh = bool(said and (idea["new_goal"] or not s.goal))
     again = bool(said and not s.active)
-    page = f"{screen.package}/{screen.app}"
     if action == "check_message" and not said:
         raise checks.Refused("nobody asked about a message.")
-    target, passed = checks.step(idea, screen, items, lambda a, label: 0 if fresh or again else s.tried[(page, a, label)])
+    target, passed = checks.step(idea, screen, items, lambda a, t: 0 if fresh or again else s.tried[step_key(items, a, t)])
     if target and action == "point" and checks.is_writing_box(target):
         action = "type"  # so the phone knows to look out for the first letter
     if target and checks.is_risky(target) and not await they_asked_for(target, said or s.goal, screen):
         raise checks.Refused(f"\"{target['label']}\" could do something they didn't ask for.")
 
     # It holds up, so remember it.
+    s.stuck = 0
+    about = s.setting
     if fresh:
         start(s, f"{said} ({idea['new_goal']})" if idea["new_goal"] else said, screen)
     elif again and action not in ("answer", "done"):  # picking up a finished task again
         start(s, f"{s.goal}. Now: {said}", screen)
+        s.setting = about
+    if idea["setting"] in screen.phone.now and (fresh or not s.setting):
+        s.setting = idea["setting"]
     if action == "check_message":
         s.active = False
         return await check_message(s, items)
+    if action == "done" and not said and not any("meaning" in step for step in s.history):
+        s.active = False  # nothing proves it, so ask
+        return await reply(s, "check", await say_line(s, "finished"))
     label = target["label"] if target else passed.label if passed else ""
     s.left = idea["left_to_do"]
     if action not in ("answer", "done"):
         if action != "type":  # opening the keyboard changes the page, so this step often comes up again
-            s.tried[(page, action, label)] += 1
+            s.last = step_key(items, action, target)
         s.history.append({"on": idea["screen"] or screen.app, "told": f"{action} {label}".strip()})
     s.active = action != "done" and (action != "answer" or s.active)
 

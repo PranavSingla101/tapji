@@ -51,8 +51,8 @@ def step(idea: dict, screen, items: list[dict], tried) -> tuple[dict | None, dic
         if action == "type" and idea["id"] is None and not any(is_writing_box(i) for i in items):
             return None, None  # nothing to point at, but the words alone still help
         target = find(items, idea)
-        if tried(action, target["label"]) >= 2:
-            raise Refused(f"\"{target['label']}\" was already suggested here twice and it didn't help.")
+        if tried(action, target) >= 2:
+            raise Refused(f"they already did \"{target['label']}\" here twice and it didn't help.")
     elif action in ("scroll_down", "scroll_up"):
         if screen.home and idea["missing_app"]:
             raise Refused("that app isn't on this phone, so looking for it won't help. Tell them.")
@@ -63,7 +63,7 @@ def step(idea: dict, screen, items: list[dict], tried) -> tuple[dict | None, dic
                        and p.where == ("below" if down else "above")), None) if idea["name"] else None
     elif action == "home" and screen.home:
         raise Refused("they are already on the home screen.")
-    if action in ("back", "home") and tried(action, "") >= 3:
+    if action in ("back", "home") and tried(action, None) >= 3:
         raise Refused(f"they were already told to go {action} from here.")
     return target, passed
 

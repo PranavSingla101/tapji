@@ -8,6 +8,8 @@ TapJi helps parents find their way around an Android phone in their own language
 
 > **Status: early, and working on a virtual phone.** The app and server run together on an Android 15 emulator. It hasn't been tried on a real phone or with a real parent. Built for the Sarvam Year-End Hackathon.
 
+> **Being rebuilt, 26 December 2026.** The [first design](docs/archive/first-design.md) couldn't handle surprises, so TapJi now has a proper brain. The results below that are marked "first design" haven't been repeated yet.
+
 ## The problem
 
 "Beta, the screen is too bright." "How do I send this photo?" "Is this message real?"
@@ -33,18 +35,19 @@ There's a clickable sketch in [screens.html](screens.html). Download it and open
 
 | Part | Status |
 |---|---|
-| Server | Works. Chooses the right next step in 26 of 28 cases, on eleven screens from the emulator |
+| Server | Works. On screens saved from the emulator, it chose the right next step in 33 of 33 cases and followed a conversation in 27 of 28 |
 | Android app | First version works: floating button, pointing finger, voice |
 
 On a virtual Pixel 8 with Android 15, a test script plays the parent: it asks in different words, presses only what TapJi points at, sometimes presses the wrong thing, and checks that the phone really changed. Those questions are typed, not spoken. One person has also spoken to it in Hindi, and it understood every word.
 
 | Task | Result |
 |---|---|
-| Change the brightness | 3 of 3, including one wrong press |
-| Make the text bigger | 3 of 3, including one wrong press |
-| Call someone | 3 of 3 |
+| Send someone a message | 3 of 3 |
+| Change the brightness | 3 of 3, including one wrong press (first design) |
+| Make the text bigger | 3 of 3, including one wrong press (first design) |
+| Call someone | 3 of 3 (first design) |
 | Find the app that sends money | Built, not tried with a payment app installed |
-| Check whether a message looks like a scam | 3 of 3. In a separate test of 20 made-up messages, it flagged all 10 scams and none of the normal ones |
+| Check whether a message looks like a scam | 3 of 3 (first design). In a separate test of 20 made-up messages, it flagged all 10 scams and none of the normal ones |
 | Send a photo on WhatsApp | Not started |
 
 ## Built on Sarvam
@@ -52,9 +55,10 @@ On a virtual Pixel 8 with Android 15, a test script plays the parent: it asks in
 | Model | What it does in TapJi |
 |---|---|
 | **Saaras v4** | Hears the problem and recognises the language |
-| **Sarvam Prism** | Works out what kind of help they want, picks the next button from what's on screen, and judges suspicious messages |
-| **Sarvam 105B** | Explains things in their language: why a step matters, how to use the last control, and what's wrong with a message |
-| **Sarvam Translate** | Puts the short steps into the other eight languages. Hindi, Punjabi and English are written by hand |
+| **Token Factory** | Runs the brain. DeepSeek V4.1 Flash, hosted by Sarvam, looks at the goal, the conversation and the screen, then decides the next step. Gemma 4 takes over if it's down |
+| **Sarvam Prism** | Judges suspicious messages, and gives a second opinion before TapJi points at something like Delete or Buy |
+| **Sarvam 105B** | Explains what's wrong with a message, in their language |
+| **Sarvam Translate** | Translates the backup lines used when the brain's own words aren't fit to speak. Hindi, Punjabi and English are written by hand |
 | **Bulbul v4 Flash** | Speaks each step in their language |
 
 It can reply in 10 Indian languages, plus English: Hindi, Punjabi, Bengali, Gujarati, Kannada, Malayalam, Marathi, Odia, Tamil and Telugu. Native speakers haven't checked the wording yet.
@@ -67,7 +71,16 @@ It can reply in 10 Indian languages, plus English: Hindi, Punjabi, Bengali, Guja
 
 ## Your privacy
 
-While it's helping, TapJi sends your recorded question and the text on the screen to Sarvam, through a small server. That can include what's in an open chat. It doesn't send screenshots, password fields, or anything from payment apps, and it blanks out short codes such as OTPs first.
+While it's helping, TapJi sends these to Sarvam, through a small server:
+
+- your recorded question
+- the words on the screen, which can include an open chat or a message you're writing
+- which buttons you pressed
+- the names of the apps on the phone (leaving out bank apps), and a few settings such as brightness and Wi-Fi
+
+**Pictures never leave the phone.** Some apps don't tell Android about everything on the screen. So during a task, TapJi also looks at a picture of the screen. The phone reads the words in it and throws the picture away. It's never saved or sent. TapJi takes no pictures in bank or payment apps, or on a page with a password box.
+
+It never sends password fields or anything from payment apps, and it blanks out short codes such as OTPs first.
 
 ## Set it up
 
@@ -89,14 +102,14 @@ Put your key in `server/.env`, then:
 # Check TapJi's own rules. Needs no key
 server/.venv/bin/python -m pytest tests
 
-# Make one real call to each Sarvam model
+# Make one real call to each model
 server/.venv/bin/python tests/try_live.py
 
-# See how often it picks the right button
-server/.venv/bin/python tests/button_test.py
+# See how often it thinks of the right next step
+server/.venv/bin/python tests/brain_test.py steps
 
-# See if it follows a conversation
-server/.venv/bin/python tests/talk_test.py
+# See if it follows a conversation. Wait a minute first: Sarvam allows 50 questions a minute
+server/.venv/bin/python tests/brain_test.py talk
 
 # See how well it spots scams
 server/.venv/bin/python tests/message_test.py
@@ -139,13 +152,13 @@ To speak to the emulator, open its Extended controls, choose Microphone, and tur
 adb shell "am broadcast -n app.tapji/.DebugAsk -a app.tapji.ASK --es text 'the screen is too bright'"
 ```
 
-To run the same test as the table above, with the server running and the app switched on (`brightness`, `bigger`, `scam` or `call`, and how many times):
+To run the same test as the table above, with the server running and the app switched on (`message`, `brightness`, `bigger`, `scam` or `call`, and how many times):
 
 ```bash
 python3 tests/phone_test.py brightness 3
 ```
 
-`scam` needs a test message from 9000000000 in the Messages app, and `call` needs a contact named Rahul.
+`scam` needs a test message from 9000000000 in the Messages app, and `call` and `message` need a contact named Rahul.
 
 For a real phone connected by USB, run `adb reverse tcp:8000 tcp:8000`, then install with `./gradlew installDebug -PtapjiServer=http://localhost:8000`. This hasn't been tried yet.
 

@@ -1,0 +1,155 @@
+{
+"package": "com.google.android.youtube",
+"app": "YouTube",
+"home": false,
+"secret": false,
+"can_scroll_down": false,
+"can_scroll_up": false,
+"items": [
+{
+"id": 1,
+"label": "YouTube",
+"type": "text",
+"clickable": false,
+"x": 148,
+"y": 81,
+"checked": null,
+"visible": true
+},
+{
+"id": 2,
+"label": "Cast. Disconnected",
+"type": "button",
+"clickable": true,
+"x": 726,
+"y": 81,
+"checked": null,
+"visible": true
+},
+{
+"id": 3,
+"label": "Search",
+"type": "button",
+"clickable": true,
+"x": 844,
+"y": 81,
+"checked": null,
+"visible": true
+},
+{
+"id": 4,
+"label": "More options",
+"type": "button",
+"clickable": true,
+"x": 951,
+"y": 81,
+"checked": null,
+"visible": true
+},
+{
+"id": 5,
+"label": "Update available",
+"type": "text",
+"clickable": false,
+"x": 500,
+"y": 556,
+"checked": null,
+"visible": true
+},
+{
+"id": 6,
+"label": "You are using an old version of YouTube. Please update to get important bug fixes and improvements. It typically takes less than 1 minute.",
+"type": "text",
+"clickable": false,
+"x": 500,
+"y": 632,
+"checked": null,
+"visible": true
+},
+{
+"id": 7,
+"label": "Home",
+"type": "button",
+"clickable": true,
+"x": 125,
+"y": 921,
+"checked": null,
+"visible": true
+},
+{
+"id": 8,
+"label": "Shorts",
+"type": "button",
+"clickable": true,
+"x": 375,
+"y": 921,
+"checked": null,
+"visible": true
+},
+{
+"id": 9,
+"label": "Subscriptions",
+"type": "button",
+"clickable": true,
+"x": 625,
+"y": 921,
+"checked": null,
+"visible": true
+},
+{
+"id": 10,
+"label": "Library",
+"type": "button",
+"clickable": true,
+"x": 875,
+"y": 921,
+"checked": null,
+"visible": true
+}
+],
+"seen_top": false,
+"seen_bottom": false,
+"missed": null,
+"passed": [],
+"happened": [],
+"phone": {
+"apps": [
+"Calendar",
+"Camera",
+"Chrome",
+"Clock",
+"Contacts",
+"Drive",
+"Files",
+"Gmail",
+"Google",
+"Maps",
+"Messages",
+"Phone",
+"Photos",
+"Play Store",
+"Safety",
+"Settings",
+"TMoble",
+"Voice Search",
+"YT Music",
+"YouTube"
+],
+"now": {
+"brightness": "78%",
+"automatic brightness": "off",
+"text size": "100% of normal",
+"dark mode": "off",
+"screen turns when tilted": "on",
+"ringer": "on",
+"ring volume": "71%",
+"video and music volume": "73%",
+"do not disturb": "off",
+"airplane mode": "off",
+"wi-fi": "on",
+"internet": "working",
+"battery": "100%",
+"free space": "80%"
+}
+}
+}

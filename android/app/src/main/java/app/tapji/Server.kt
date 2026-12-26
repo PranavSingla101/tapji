@@ -7,7 +7,7 @@ import java.net.URL
 import java.util.UUID
 
 data class Reply(
-    val action: String, val say: String, val target: String?, val final: Boolean,
+    val action: String, val say: String, val target: String?, val targetId: Int, val final: Boolean,
     /** A button they scrolled past, and what to say when it comes back into view. */
     val watch: String?, val then: String?,
     val language: String?, val verdict: String?,
@@ -58,6 +58,7 @@ class Server(private val base: String) {
             watch = text("watch"),
             then = text("then"),
             target = json.optJSONObject("target")?.getString("label"),
+            targetId = json.optJSONObject("target")?.getInt("id") ?: 0,
             final = json.optBoolean("final"),
             language = text("language"),
             verdict = text("verdict"),

@@ -1,0 +1,85 @@
+{
+"package": "com.android.vending",
+"app": "Google Play Store",
+"home": false,
+"secret": false,
+"can_scroll_down": false,
+"can_scroll_up": false,
+"items": [
+{
+"id": 1,
+"label": "Options",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 950,
+"y": 103
+},
+{
+"id": 2,
+"label": "Sign in to find the latest Android apps, games, movies, music, & more",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 579
+},
+{
+"id": 3,
+"label": "Google Play",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 498,
+"y": 475
+}
+],
+"seen_top": false,
+"seen_bottom": false,
+"missed": null,
+"passed": [],
+"happened": [],
+"phone": {
+"apps": [
+"Calendar",
+"Camera",
+"Chrome",
+"Clock",
+"Contacts",
+"Drive",
+"Files",
+"Gmail",
+"Google",
+"Maps",
+"Messages",
+"Phone",
+"Photos",
+"Play Store",
+"Safety",
+"Settings",
+"TMoble",
+"Voice Search",
+"YT Music",
+"YouTube"
+],
+"now": {
+"brightness": "78%",
+"automatic brightness": "off",
+"text size": "100% of normal",
+"dark mode": "off",
+"screen turns when tilted": "on",
+"ringer": "on",
+"ring volume": "71%",
+"video and music volume": "73%",
+"do not disturb": "off",
+"airplane mode": "off",
+"wi-fi": "on",
+"internet": "working",
+"battery": "100%",
+"free space": "80%"
+}
+}
+}

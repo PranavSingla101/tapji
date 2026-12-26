@@ -1,139 +1,265 @@
 {
- "package": "com.android.settings",
- "app": "Display size and text",
- "can_scroll_down": true,
- "items": [
-  {
-   "id": 1,
-   "label": "Display size and text",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 2,
-   "label": "Navigate up",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 3,
-   "label": "Preview",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 4,
-   "label": "Preview",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 5,
-   "label": "Camera",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 6,
-   "label": "Chrome",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 7,
-   "label": "Drive",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 8,
-   "label": "Maps",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 9,
-   "label": "Play Store",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 10,
-   "label": "Settings",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 11,
-   "label": "Font size",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 12,
-   "label": "Make text bigger or smaller",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 13,
-   "label": "Make smaller",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 14,
-   "label": "Font size",
-   "type": "slider",
-   "clickable": false
-  },
-  {
-   "id": 15,
-   "label": "Make larger",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 16,
-   "label": "Display size",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 17,
-   "label": "Make everything bigger or smaller",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 18,
-   "label": "Make smaller",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 19,
-   "label": "Display size",
-   "type": "slider",
-   "clickable": false
-  },
-  {
-   "id": 20,
-   "label": "Make larger",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 21,
-   "label": "Bold text",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 22,
-   "label": "High contrast text",
-   "type": "button",
-   "clickable": true
-  }
- ]
+"package": "com.android.settings",
+"app": "Display size and text",
+"home": false,
+"secret": false,
+"can_scroll_down": false,
+"can_scroll_up": false,
+"items": [
+{
+"id": 1,
+"label": "Display size and text",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 152
+},
+{
+"id": 2,
+"label": "Navigate up",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 67,
+"y": 85
+},
+{
+"id": 3,
+"label": "Preview",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 509,
+"y": 305
+},
+{
+"id": 4,
+"label": "Preview",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 509,
+"y": 441
+},
+{
+"id": 5,
+"label": "Font size",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 156,
+"y": 649
+},
+{
+"id": 6,
+"label": "Make text bigger or smaller",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 266,
+"y": 674
+},
+{
+"id": 7,
+"label": "Make smaller",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 116,
+"y": 711
+},
+{
+"id": 8,
+"label": "Font size",
+"type": "slider",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 509,
+"y": 711
+},
+{
+"id": 9,
+"label": "Make larger",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 902,
+"y": 711
+},
+{
+"id": 10,
+"label": "Display size",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 187,
+"y": 778
+},
+{
+"id": 11,
+"label": "Make everything bigger or smaller",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 316,
+"y": 804
+},
+{
+"id": 12,
+"label": "Make smaller",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 116,
+"y": 841
+},
+{
+"id": 13,
+"label": "Display size",
+"type": "slider",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 509,
+"y": 841
+},
+{
+"id": 14,
+"label": "Make larger",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 902,
+"y": 841
+},
+{
+"id": 15,
+"label": "Bold text",
+"type": "switch",
+"clickable": true,
+"checked": false,
+"visible": true,
+"x": 500,
+"y": 908
+},
+{
+"id": 16,
+"label": "Camera",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 236,
+"y": 415
+},
+{
+"id": 17,
+"label": "Maps",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 236,
+"y": 516
+},
+{
+"id": 18,
+"label": "Chrome",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 508,
+"y": 415
+},
+{
+"id": 19,
+"label": "Play Store",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 509,
+"y": 517
+},
+{
+"id": 20,
+"label": "Drive",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 779,
+"y": 415
+},
+{
+"id": 21,
+"label": "Settings",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 778,
+"y": 517
+}
+],
+"seen_top": false,
+"seen_bottom": false,
+"missed": null,
+"passed": [],
+"happened": [],
+"phone": {
+"apps": [
+"Calendar",
+"Camera",
+"Chrome",
+"Clock",
+"Contacts",
+"Drive",
+"Files",
+"Gmail",
+"Google",
+"Maps",
+"Messages",
+"Phone",
+"Photos",
+"Play Store",
+"Safety",
+"Settings",
+"TMoble",
+"Voice Search",
+"YT Music",
+"YouTube"
+],
+"now": {
+"brightness": "78%",
+"automatic brightness": "off",
+"text size": "100% of normal",
+"dark mode": "off",
+"screen turns when tilted": "on",
+"ringer": "on",
+"ring volume": "71%",
+"video and music volume": "73%",
+"do not disturb": "off",
+"airplane mode": "off",
+"wi-fi": "on",
+"internet": "working",
+"battery": "100%",
+"free space": "80%"
+}
+}
 }

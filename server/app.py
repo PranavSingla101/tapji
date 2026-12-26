@@ -1,15 +1,20 @@
-"""TapJi server. The phone sends what's on screen; this replies with one thing to point at."""
+"""TapJi server. The phone sends what's on screen; this replies with one step.
+
+brain.py thinks, checks.py checks, and this file keeps track of the task.
+"""
 
 import asyncio
 import logging
 import os
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from dataclasses import dataclass, field
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, ValidationError
 
+import brain
+import checks
 import safety
 import sarvam
 from lines import LANGUAGES, LINES, line
@@ -18,25 +23,11 @@ load_dotenv()
 log = logging.getLogger("tapji")
 app = FastAPI(title="TapJi")
 
-MAX_STEPS = 20
-MIN_SURE = 0.5  # below this, look elsewhere instead of guessing
-SURE_ENOUGH_TO_STOP_LOOKING = 0.9  # needed while part of the list hasn't been seen
+MAX_STEPS = 25
+TRIES = 3  # chances the brain gets to suggest something usable
 MAX_SESSIONS = 200
-SETTINGS = {"com.android.settings", "com.android.systemui"}
 MAX_AUDIO = 3_000_000
 
-REQUESTS = {
-    "guide": "Names something new: a thing they want to do or change on the phone, or a part of it "
-             "that is not working or is hard to use, even if it means dropping what they were doing",
-    "why": "Asks a question about the last step: why press it, or what it does",
-    "next": "Asks what to do now, or to hear the last step again",
-    "finished": "Says it worked, it is done, it is better now, or thanks the helper",
-    "not_working": "Says the help did not work, nothing changed, or it is still a problem",
-    "check_message": "Asks whether a message on screen is real, safe or a scam",
-    "send_money": "Wants to send money or pay someone",
-    "stop": "Says stop, cancel or leave it, and nothing more",
-    "unclear": "Cannot tell what they want",
-}
 VERDICTS = {
     "likely_scam": "Shows clear signs of a scam: threats, urgency, prizes, strange links or "
                    "numbers, or asks for a code, PIN or money",
@@ -54,7 +45,9 @@ VERDICT_TASK = {
 class Item(BaseModel):
     id: int
     label: str = ""
-    type: str = ""
+    type: str = ""  # button, switch, slider, box, text, or words read from the picture
+    x: int = 0  # the middle of it, from 0 to 1000
+    y: int = 0
     clickable: bool = False
     password: bool = False
     checked: bool | None = None  # switches only
@@ -66,6 +59,11 @@ class Passed(BaseModel):
     label: str
     type: str = "button"
     where: str  # "above" or "below"
+
+
+class Phone(BaseModel):
+    apps: list[str] = []
+    now: dict[str, str] = {}  # settings, such as brightness: 78%
 
 
 class Screen(BaseModel):
@@ -80,6 +78,9 @@ class Screen(BaseModel):
     missed: str | None = None  # "above" or "below"
     items: list[Item] = []
     passed: list[Passed] = []
+    secret: bool = False  # there's a password box, which the phone never reads
+    happened: list[str] = []  # what they did since the last step
+    phone: Phone = Phone()
 
 
 class NextRequest(BaseModel):
@@ -89,18 +90,16 @@ class NextRequest(BaseModel):
 
 @dataclass
 class Session:
+    """What TapJi remembers about the task. Kept in memory only."""
     language: str = "hi-IN"
-    goal: str = ""
-    last_goal: str = ""  # so "it worked" or "why?" still make sense once the task is over
-    last_said: str = ""
-    steps: int = 0
-    history: list[str] = field(default_factory=list)
-    sent_to: str = ""  # the button last pointed at
-    arrived: bool = False  # on the page that button leads to
-    second_looks: int = 0  # at parts of a list that flew past too fast to read
-    pointed: dict[str, int] = field(default_factory=dict)  # how often each button was suggested
-    dead_ends: set[str] = field(default_factory=set)  # buttons that didn't help
-    switch: tuple[str, bool] | None = None  # the switch just pointed at, and its state then
+    goal: str = ""  # their own words, and what the brain took them to mean
+    active: bool = False
+    talk: list[dict] = field(default_factory=list)
+    history: list[dict] = field(default_factory=list)  # what was suggested, what they did, where it led
+    left: str = ""  # the brain's own note of what remains
+    labels: list[tuple[str, str]] = field(default_factory=list)  # what was on the last screen
+    tried: Counter = field(default_factory=Counter)
+    at_start: dict[str, str] = field(default_factory=dict)  # how the phone was set when they asked
 
 
 sessions: OrderedDict[str, Session] = OrderedDict()
@@ -124,7 +123,8 @@ async def reply(s: Session, action: str, say: str, target: dict | None = None, t
         asyncio.create_task(prepare_voice(text, s.language))
     while len(said) > 1000:
         said.popitem(last=False)
-    s.last_said = say
+    if say:
+        s.talk.append({"tapji": say})
     return {"action": action, "say": say, "then": then or None, "language": s.language,
             "target": {"id": target["id"], "label": target["label"]} if target else None, **extra}
 
@@ -134,10 +134,6 @@ async def prepare_voice(text: str, language: str) -> None:
         await sarvam.speak(text, language)
     except Exception:
         log.exception("Speech failed")
-
-
-def finish(s: Session) -> None:
-    s.last_goal, s.goal = s.goal or s.last_goal, ""
 
 
 async def say_line(s: Session, key: str, label: str = "") -> str:
@@ -157,111 +153,167 @@ def blocked() -> dict:
     return {"action": "blocked", "say": None, "then": None, "language": None, "target": None}
 
 
-async def guide(s: Session, screen: Screen, items: list[dict]) -> dict:
-    if s.steps >= MAX_STEPS:
-        finish(s)
+def debug(*words) -> None:
+    if os.environ.get("TAPJI_DEBUG"):  # off unless you ask for it: this shows what people said
+        print(*words, flush=True)
+
+
+def start(s: Session, goal: str, screen: Screen) -> None:
+    s.goal, s.history, s.left, s.tried, s.at_start = goal, [], "", Counter(), screen.phone.now
+
+
+def catch_up(s: Session, screen: Screen, items: list[dict]) -> None:
+    """Notes what they did after the last suggestion, and what changed because of it."""
+    # The kind counts too: words being written and the same words once sent are different things.
+    now = [(i["type"], i["label"]) for i in items]
+    before, s.labels = s.labels, now
+    if not s.history or "they" in s.history[-1]:
+        if screen.happened:
+            s.history.append({"they": screen.happened})
+        return
+    last = s.history[-1]
+    did = list(screen.happened)
+    # Some apps don't report presses. If the button has gone, that's how we know.
+    kind, _, name = last["told"].partition(" ")
+    if kind == "point" and name and name not in [label for _, label in now] and not any(name in what for what in did):
+        did.append(f"pressed '{name}'")
+    last["they"] = did or ["did something, not seen what"]
+    # Counted, because a new message can say the same as an old one.
+    came, went = list((Counter(now) - Counter(before)).elements()), list((Counter(before) - Counter(now)).elements())
+    if len(went) * 2 > len(before):
+        last["then"] = "a different page opened"
+    elif came or went:
+        last["then"] = {"appeared": [label for _, label in came[:8]], "went_away": [label for _, label in went[:8]]}
+    else:
+        last["then"] = "nothing changed"
+    wrote = any(h.get("told", "").startswith("type") for h in s.history[-4:-1])
+    if kind == "point" and wrote and any(checks.is_writing_box({"type": t, "label": label}) for t, label in came):
+        last["meaning"] = "The writing box is empty again, because what they wrote has been sent."
+
+
+def what_is_known(s: Session, screen: Screen, items: list[dict], said: str) -> dict:
+    """Everything the brain gets to go on."""
+    now = screen.phone.now
+    seen_all = screen.seen_top and screen.seen_bottom and not screen.missed
+    return {
+        "goal": s.goal if s.active else None,
+        **({"finished_task": s.goal} if s.goal and not s.active else {}),
+        "they_just_said": said or None,
+        "conversation": s.talk[-9:-1] if said else s.talk[-8:],
+        "what_happened": s.history[-12:] if s.active else [],
+        "left_to_do_before": s.left or None if s.active else None,
+        "screen_name": "Phone home screen" if screen.home else screen.app or screen.package,
+        "password_box_here": screen.secret,
+        "list": {
+            "can_slide_down": screen.can_scroll_down, "can_slide_up": screen.can_scroll_up, "whole_list_seen": seen_all,
+            "above": [p.label for p in screen.passed if p.where == "above"],
+            "below": [p.label for p in screen.passed if p.where == "below"],
+            **({"skipped_a_part": screen.missed} if screen.missed else {}),
+        },
+        "on_screen": brain.view(items),
+        "phone_now": now,
+        "phone_at_start": {k: v for k, v in s.at_start.items() if now.get(k) != v},
+        "phone_apps": screen.phone.apps,
+    }
+
+
+async def guide(s: Session, screen: Screen, said: str = "") -> dict:
+    """The loop: think, check, and think again if the suggestion doesn't hold up."""
+    items = safety.clean_items([i.model_dump() for i in screen.items])
+    if checks.asks_for_money_details(items):
+        s.active = False
+        return await reply(s, "stop", await say_line(s, "money_page"))
+    catch_up(s, screen, items)
+    debug("SAW", s.history[-1:])
+    if len(s.history) >= MAX_STEPS and not said:
+        s.active = False
         return await reply(s, "stop", await say_line(s, "lost"))
-    s.steps += 1
 
-    if s.switch:  # they flipped the switch they came for
-        label, before = s.switch
-        if any(i["label"] == label and i["checked"] is (not before) for i in items):
-            finish(s)
-            s.switch = None
-            return await reply(s, "done", await say_line(s, "done"))
-
-    if s.sent_to and s.sent_to.lower() == screen.app.lower():
-        s.arrived = True  # a page named after the button they were sent to is the right page
-
-    where = "Phone home screen" if screen.home else screen.app or screen.package
-    look = where_to_look(s, screen)
-    visible = [i for i in items if i["label"] not in s.dead_ends]
-    here = {i["label"] for i in visible}
-    passed = [{"id": -n, "label": safety.CODE.sub("####", p.label), "type": p.type, "clickable": True, "visible": True, "checked": None, "where": p.where}
-              for n, p in enumerate(screen.passed, 1) if p.label not in s.dead_ends | here]
-    target, sure, place = await sarvam.pick(s.goal, where, visible, passed)
-
-    if os.environ.get("TAPJI_DEBUG"):
-        print(f"CHOSE {target and target['label']} {sure:.2f} {place} look={look} arrived={s.arrived} on={where} "
-              f"items={[i['label'] for i in visible]} passed={[(p['label'], p['where']) for p in passed]}", flush=True)
-    if target and sure >= (SURE_ENOUGH_TO_STOP_LOOKING if look else MIN_SURE):
-        if target.get("where"):  # they scrolled past it, so say which way it is and what to look for
-            label, way = target["label"], "scroll" if target["where"] == "below" else "scroll_up"
-            pointed_at(s, target)
-            return await reply(s, way, await say_line(s, way + "_to", label),
-                               then=await say_line(s, "point", label), watch=label)
-        # Check it again in code: it must be on screen and usable.
-        target = safety.find_target(items, target["id"], target["label"])
-        if target and target["type"] == "slider":
-            say = await sarvam.write(
-                "They have reached the control they need. Say how to use it to reach their goal. "
-                "On a slider, left is less and right is more.",
-                {"goal": s.goal, "screen": where, "control": target["label"]}, s.language)
-            finish(s)
-            return await reply(s, "explain", say, target)
-        if target and not target["visible"] and any(i["type"] == "slider" for i in items):
-            finish(s)  # a plus or minus beside a slider: they press it until they're happy
-            return await reply(s, "explain", await say_line(s, "here_more"), target)
-        if target:
-            pointed_at(s, target)
-            # Never name a button by words they can't see.
-            say = await say_line(s, "point" if target["visible"] else "here", target["label"])
-            return await reply(s, "point", say, target)
-
-    if look and (screen.home or s.arrived or place != "wrong"):
-        s.second_looks += screen.missed is not None
-        return await reply(s, look, await say_line(s, look))
-    if screen.home:
-        finish(s)
-        return await reply(s, "stop", await say_line(s, "lost"))
-    if s.steps == 1:  # they asked from somewhere unrelated. Nobody pressed anything wrong
-        if screen.package in SETTINGS:
-            return await reply(s, "back", await say_line(s, "back_first"))
-        return await reply(s, "home", await say_line(s, "home_first"))
-    if s.arrived:  # TapJi's mistake, not theirs
-        if place != "menu":
-            s.dead_ends.add(s.sent_to)
-        s.arrived = False
-        return await reply(s, "back", await say_line(s, "back_dead"))
-    return await reply(s, "back", await say_line(s, "back"))
+    problem = ""
+    for _ in range(TRIES):
+        idea = await brain.think(what_is_known(s, screen, items, said), s.language, problem)
+        debug("IDEA", idea)
+        if idea is None:
+            problem = "it wasn't readable JSON with one of the listed actions."
+            continue
+        try:
+            return await carry_out(s, screen, items, said, idea)
+        except checks.Refused as refused:
+            problem = str(refused)
+            debug("REFUSED", problem)
+    s.active = False
+    return await reply(s, "stop", await say_line(s, "lost"))
 
 
-def pointed_at(s: Session, target: dict) -> None:
-    label = target["label"]
-    s.switch = (label, target["checked"]) if target["checked"] is not None else None
-    s.history.append(f"pointed at {label}")
-    s.sent_to, s.arrived, s.second_looks = label, False, 0
-    s.pointed[label] = s.pointed.get(label, 0) + 1
-    if s.pointed[label] >= 3:
-        s.dead_ends.add(label)  # last try
+async def carry_out(s: Session, screen: Screen, items: list[dict], said: str, idea: dict) -> dict:
+    """Checks one suggestion and turns it into what the phone shows and says. Raises Refused if it won't do."""
+    action = idea["action"]
+    fresh = bool(said and (idea["new_goal"] or not s.goal))
+    again = bool(said and not s.active)
+    page = f"{screen.package}/{screen.app}"
+    if action == "check_message" and not said:
+        raise checks.Refused("nobody asked about a message.")
+    target, passed = checks.step(idea, screen, items, lambda a, label: 0 if fresh or again else s.tried[(page, a, label)])
+    if target and action == "point" and checks.is_writing_box(target):
+        action = "type"  # so the phone knows to look out for the first letter
+    if target and checks.is_risky(target) and not await they_asked_for(target, said or s.goal, screen):
+        raise checks.Refused(f"\"{target['label']}\" could do something they didn't ask for.")
+
+    # It holds up, so remember it.
+    if fresh:
+        start(s, f"{said} ({idea['new_goal']})" if idea["new_goal"] else said, screen)
+    elif again and action not in ("answer", "done"):  # picking up a finished task again
+        start(s, f"{s.goal}. Now: {said}", screen)
+    if action == "check_message":
+        s.active = False
+        return await check_message(s, items)
+    label = target["label"] if target else passed.label if passed else ""
+    s.left = idea["left_to_do"]
+    if action not in ("answer", "done"):
+        if action != "type":  # opening the keyboard changes the page, so this step often comes up again
+            s.tried[(page, action, label)] += 1
+        s.history.append({"on": idea["screen"] or screen.app, "told": f"{action} {label}".strip()})
+    s.active = action != "done" and (action != "answer" or s.active)
+
+    async def words(key: str, name: str = "") -> str:
+        """The brain's own words if they're fit to say, otherwise a written line."""
+        if checks.good_words(idea["say"], s.language, action, items, target):
+            return idea["say"]
+        debug("OWN LINE", key, "instead of", idea["say"])
+        return await say_line(s, key, name)
+
+    if action == "answer":
+        return await reply(s, "answer", await words("repeat"))
+    if action == "done":
+        return await reply(s, "done", await words("done"))
+    if action in ("back", "home"):
+        return await reply(s, action, await words(action))
+    if action in ("scroll_down", "scroll_up"):
+        # Always a written line: it has to match the way the finger moves.
+        way = "scroll" if action == "scroll_down" else "scroll_up"
+        if passed:  # they scrolled past it, so say what to look for
+            return await reply(s, way, await say_line(s, way + "_to", label), then=await say_line(s, "point", label), watch=label)
+        return await reply(s, way, await say_line(s, way))
+    if action == "type":
+        return await reply(s, "type", await words("type"), target)
+    if target["type"] == "slider":  # they move it until they're happy, so leave them to it
+        s.active = False
+        return await reply(s, "explain", await words("slider"), target)
+    if checks.is_money_app(target, screen.home):  # TapJi stops at the door
+        s.active = False
+        return await reply(s, "point", await words("money", label), target, final=True)
+    named = target["visible"] and len(label) <= 40
+    return await reply(s, "point", await words("point" if named else "here", label), target)
 
 
-def where_to_look(s: Session, screen: Screen) -> str | None:
-    """Towards any part of the list that hasn't been seen yet. None once it's all known."""
-    if screen.missed and s.second_looks < 4:
-        return "scroll_up" if screen.missed == "above" else "scroll"
-    if screen.can_scroll_down and not screen.seen_bottom:
-        return "scroll"
-    if screen.can_scroll_up and not screen.seen_top:
-        return "scroll_up"
-    return None
-
-
-async def what_they_mean(s: Session, text: str) -> tuple[str, float]:
-    state: dict = {"person_says_now": text}
-    options = REQUESTS
-    if s.goal or s.last_goal:
-        state["background"] = {k: v for k, v in {
-            "task_in_progress": s.goal, "last_finished_task": s.last_goal, "helper_said_before": s.last_said}.items() if v}
-    else:  # nothing has been tried yet, so it can't have worked or failed
-        options = {k: v for k, v in REQUESTS.items() if k not in ("why", "next", "finished", "not_working")}
-    kind, sure = await sarvam.decide(
-        state, "What does the person mean by what they say now? Go by their words. "
-               "The background only helps with short replies such as 'why?' or 'done'.", options)
-    # Wrongly ending the help is worse than wrongly offering it, so a weak guess means help.
-    if kind in ("finished", "stop", "why", "next", "not_working") and sure < 0.5:
-        kind = "guide"
-    return kind, sure
+async def they_asked_for(target: dict, wish: str, screen: Screen) -> bool:
+    """Sarvam Prism: a second opinion before pointing at something like Delete or Buy."""
+    answer, sure = await sarvam.decide(
+        {"person_wants": wish, "page": screen.app, "button": target["label"]},
+        "Is pressing this button clearly part of what the person wants?",
+        {"yes": "Yes, it does what they asked for", "no": "No, it could delete, pay for or switch off something they didn't mention"})
+    debug("RISKY", target["label"], answer, round(sure, 2))
+    return answer == "yes" and sure >= 0.6
 
 
 async def check_message(s: Session, items: list[dict]) -> dict:
@@ -293,61 +345,23 @@ async def ask(session: str = Form(), screen: str = Form(), text: str = Form(""),
         return blocked()
 
     s = get_session(session)
-    if not in_task:  # it ended on the phone, for example because a call started
-        finish(s)
     if audio:
         clip = await audio.read(MAX_AUDIO + 1)
         if len(clip) > MAX_AUDIO:
             raise HTTPException(413, "audio is too long")
         text, heard, sure = await sarvam.listen(clip)
-        if os.environ.get("TAPJI_DEBUG"):  # off unless you ask for it: this shows what people said
-            print(f"HEARD {heard} {sure:.2f} {text}", flush=True)
+        debug("HEARD", heard, round(sure, 2), text)
         # Keep the language during a task, so one short word can't switch it.
-        if heard in LANGUAGES and sure >= 0.6 and not s.goal:
+        if heard in LANGUAGES and sure >= 0.6 and not (in_task and s.active):
             s.language = heard
     elif language in LANGUAGES:
         s.language = language
 
     if not text.strip():
-        return await reply(s, "ask", await say_line(s, "repeat"))
-
-    items = safety.clean_items([i.model_dump() for i in seen.items])
-    kind, sure = await what_they_mean(s, text)
-    if os.environ.get("TAPJI_DEBUG"):
-        print(f"MEANT {kind} {sure:.2f} {text!r} goal={s.goal!r} last={s.last_goal!r} said={s.last_said!r}", flush=True)
-
-    if kind == "unclear" or sure < 0.25:
-        return await reply(s, "ask", await say_line(s, "repeat"))
-    if kind == "finished":
-        finish(s)
-        return await reply(s, "done", await say_line(s, "great"))
-    if kind == "stop":
-        finish(s)
-        return await reply(s, "stop", await say_line(s, "stop"))
-    if kind == "send_money":
-        finish(s)
-        found = safety.find_money_app(items)
-        if found:
-            return await reply(s, "point", await say_line(s, "money", found["label"]), found, final=True)
-        return await reply(s, "stop", await say_line(s, "no_money_app"))
-    if kind == "check_message":
-        finish(s)
-        return await check_message(s, items)
-    goal = s.goal or s.last_goal
-    if kind == "why" and goal:
-        say = await sarvam.write(
-            "Answer their question about the last step: why it helps them reach their goal.",
-            {"goal": goal, "last_step": s.history[-1:], "question": text}, s.language)
-        return await reply(s, "why", say)
-    if kind in ("next", "not_working") and goal:
-        s.goal = goal  # pick up from the screen they're on
-        if kind == "not_working":  # what TapJi learnt didn't help, so look with fresh eyes
-            s.dead_ends, s.pointed, s.second_looks = set(), {}, 0
-        s.steps = max(s.steps, 1)
-        return await guide(s, seen, items)
-
-    s = sessions[session] = Session(language=s.language, goal=text)
-    return await guide(s, seen, items)
+        return await reply(s, "answer", await say_line(s, "repeat"))
+    s.active = in_task  # it may have ended on the phone, for example because a call started
+    s.talk.append({"person": text})
+    return await guide(s, seen, text)
 
 
 class Speak(BaseModel):
@@ -369,7 +383,6 @@ async def next_step(request: NextRequest):
     if safety.is_blocked(request.screen.package):
         return blocked()
     s = get_session(request.session)
-    if not s.goal:
+    if not s.active:
         return await reply(s, "stop", await say_line(s, "stop"))
-    items = safety.clean_items([i.model_dump() for i in request.screen.items])
-    return await guide(s, request.screen, items)
+    return await guide(s, request.screen)

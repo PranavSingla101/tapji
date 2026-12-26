@@ -64,12 +64,19 @@ class Pointer(context: Context) : View(context) {
 
     val targetBounds: Rect? get() = target
 
+    /** Where the caption is on screen, so TapJi never reads its own words. */
+    var captionBounds: Rect? = null
+        private set
+
+    /** Takes the finger away while they write, but keeps the words, out of the keyboard's way. */
+    fun rest() { if (hand != Hand.NONE) { hand = Hand.NONE; atTop = true; invalidate() } }
+
     fun moveTo(bounds: Rect) { if (bounds != target) { target = bounds; invalidate() } }
 
     /** Where the finger points, for the debug log. */
     fun spot(): String = target?.let { "${it.centerX()},${it.centerY()}" }.orEmpty()
 
-    fun clear() { hand = Hand.NONE; target = null; caption = ""; visibility = GONE }
+    fun clear() { hand = Hand.NONE; target = null; caption = ""; captionBounds = null; visibility = GONE }
 
     override fun onDraw(c: Canvas) {
         val at = IntArray(2).also(::getLocationOnScreen)
@@ -130,6 +137,8 @@ class Pointer(context: Context) : View(context) {
         // Never cover the button they need: go to the top if it's in the lower half. New messages
         // sit at the bottom, so a verdict goes to the top as well.
         val top = if (atTop || spot != null && spot.centerY() > height * 0.5f) 44 * dp else height - tall - 64 * dp
+        val at = IntArray(2).also(::getLocationOnScreen)
+        captionBounds = Rect(at[0], at[1] + top.toInt(), at[0] + width, at[1] + (top + tall).toInt())
         box.color = if (warning) MicButton.RED else MicButton.GREEN
         c.drawRoundRect(RectF(side, top, width - side, top + tall), 26 * dp, 26 * dp, box)
         c.save()

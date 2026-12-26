@@ -1,85 +1,245 @@
 {
- "package": "com.android.settings",
- "app": "Display & touch",
- "can_scroll_down": true,
- "items": [
-  {
-   "id": 1,
-   "label": "Display & touch",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 2,
-   "label": "Navigate up",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 3,
-   "label": "Brightness",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 4,
-   "label": "Brightness level",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 5,
-   "label": "Lock display",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 6,
-   "label": "Lock screen",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 7,
-   "label": "Screen timeout",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 8,
-   "label": "Appearance",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 9,
-   "label": "Dark theme",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 10,
-   "label": "Dark theme",
-   "type": "switch",
-   "clickable": true
-  },
-  {
-   "id": 11,
-   "label": "Screen saver",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 12,
-   "label": "Display size and text",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 13,
-   "label": "Navigation mode",
-   "type": "button",
-   "clickable": true
-  }
- ]
+"package": "com.android.settings",
+"app": "Display & touch",
+"home": false,
+"secret": false,
+"can_scroll_down": false,
+"can_scroll_up": false,
+"items": [
+{
+"id": 1,
+"label": "Display & touch",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 152
+},
+{
+"id": 2,
+"label": "Navigate up",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 67,
+"y": 85
+},
+{
+"id": 3,
+"label": "Brightness",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 509,
+"y": 287
+},
+{
+"id": 4,
+"label": "Brightness level",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 350
+},
+{
+"id": 5,
+"label": "Lock display",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 509,
+"y": 429
+},
+{
+"id": 6,
+"label": "Lock screen",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 492
+},
+{
+"id": 7,
+"label": "Screen timeout",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 577
+},
+{
+"id": 8,
+"label": "Appearance",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 509,
+"y": 657
+},
+{
+"id": 9,
+"label": "Dark theme",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 720
+},
+{
+"id": 10,
+"label": "Dark theme",
+"type": "switch",
+"clickable": true,
+"checked": false,
+"visible": false,
+"x": 897,
+"y": 720
+},
+{
+"id": 11,
+"label": "Screen saver",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 805
+},
+{
+"id": 12,
+"label": "Display size and text",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 880
+},
+{
+"id": 13,
+"label": "Navigation mode",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 930
+},
+{
+"id": 14,
+"label": "96%",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 89,
+"y": 365
+},
+{
+"id": 15,
+"label": "Show all notification content",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 273,
+"y": 507
+},
+{
+"id": 16,
+"label": "Not set",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 112,
+"y": 592
+},
+{
+"id": 17,
+"label": "Will never turn on automatically",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 295,
+"y": 736
+},
+{
+"id": 18,
+"label": "On / Clock",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 137,
+"y": 821
+},
+{
+"id": 19,
+"label": "NNaviatian mado",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 243,
+"y": 942
+}
+],
+"seen_top": false,
+"seen_bottom": false,
+"missed": null,
+"passed": [],
+"happened": [],
+"phone": {
+"apps": [
+"Calendar",
+"Camera",
+"Chrome",
+"Clock",
+"Contacts",
+"Drive",
+"Files",
+"Gmail",
+"Google",
+"Maps",
+"Messages",
+"Phone",
+"Photos",
+"Play Store",
+"Safety",
+"Settings",
+"TMoble",
+"Voice Search",
+"YT Music",
+"YouTube"
+],
+"now": {
+"brightness": "78%",
+"automatic brightness": "off",
+"text size": "100% of normal",
+"dark mode": "off",
+"screen turns when tilted": "on",
+"ringer": "on",
+"ring volume": "71%",
+"video and music volume": "73%",
+"do not disturb": "off",
+"airplane mode": "off",
+"wi-fi": "on",
+"internet": "working",
+"battery": "100%",
+"free space": "80%"
+}
+}
 }

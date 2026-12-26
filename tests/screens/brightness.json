@@ -1,19 +1,65 @@
 {
- "package": "com.android.systemui",
- "app": "Display brightness",
- "can_scroll_down": false,
- "items": [
-  {
-   "id": 1,
-   "label": "Display brightness",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 2,
-   "label": "Display brightness",
-   "type": "slider",
-   "clickable": false
-  }
- ]
+"package": "com.android.systemui",
+"app": "Brightness",
+"home": false,
+"secret": false,
+"can_scroll_down": false,
+"can_scroll_up": false,
+"items": [
+{
+"id": 1,
+"label": "Display brightness",
+"type": "slider",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 116
+}
+],
+"seen_top": false,
+"seen_bottom": false,
+"missed": null,
+"passed": [],
+"happened": [],
+"phone": {
+"apps": [
+"Calendar",
+"Camera",
+"Chrome",
+"Clock",
+"Contacts",
+"Drive",
+"Files",
+"Gmail",
+"Google",
+"Maps",
+"Messages",
+"Phone",
+"Photos",
+"Play Store",
+"Safety",
+"Settings",
+"TMoble",
+"Voice Search",
+"YT Music",
+"YouTube"
+],
+"now": {
+"brightness": "78%",
+"automatic brightness": "off",
+"text size": "100% of normal",
+"dark mode": "off",
+"screen turns when tilted": "on",
+"ringer": "on",
+"ring volume": "71%",
+"video and music volume": "73%",
+"do not disturb": "off",
+"airplane mode": "off",
+"wi-fi": "on",
+"internet": "working",
+"battery": "100%",
+"free space": "80%"
+}
+}
 }

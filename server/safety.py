@@ -10,6 +10,7 @@ BLOCKED_APPS = {
     "com.dreamplug.androidapp", "com.mobikwik_new",
 }
 BLOCKED_WORDS = re.compile(r"bank|upi|wallet|paisa", re.I)
+# Keep in step with PAYMENT in the app's Phone.kt.
 MONEY_APPS = ("paytm", "phonepe", "google pay", "gpay", "bhim")
 CODE = re.compile(r"(?<!\d)\d{4,8}(?!\d)")
 
@@ -25,19 +26,3 @@ def clean_items(items: list[dict]) -> list[dict]:
         for item in items
         if item["label"].strip() and not item["password"]
     ]
-
-
-def find_target(items: list[dict], item_id, label) -> dict | None:
-    """The item only if its number AND label match something they can use on screen now."""
-    for item in items:
-        if item["id"] == item_id and (item["clickable"] or item["type"] == "slider"):
-            return item if item["label"].strip().lower() == str(label).strip().lower() else None
-    return None
-
-
-def find_money_app(items: list[dict]) -> dict | None:
-    for name in MONEY_APPS:
-        for item in items:
-            if item["clickable"] and item["label"].strip().lower() == name:
-                return item
-    return None

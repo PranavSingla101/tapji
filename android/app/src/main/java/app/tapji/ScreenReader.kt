@@ -5,8 +5,12 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.abs
 
-/** One thing on screen: a button, switch, slider or piece of text. */
+/**
+ * One thing on screen: a button, switch, slider, writing box or piece of text. "words" were found in
+ * the picture, because Android's description left them out.
+ */
 data class Item(
     val id: Int,
     val label: String,
@@ -26,30 +30,81 @@ data class Screen(
     val canScrollUp: Boolean,
     /** Has a list that moves up and down, unlike the first home screen. */
     val list: Boolean,
+    /** There's a password or PIN box, so TapJi doesn't look at the picture. */
+    val secret: Boolean,
     val items: List<Item>,
 ) {
     val page = "$pkg/${if (home) list else title}"
 
-    /** Changes when the parent has moved to something new, but not when a clock ticks. */
-    val signature: String =
-        "$pkg $canScrollDown $canScrollUp " + items.filter { it.type != "text" }.joinToString("|") { "${it.label}:${it.checked}" }
+    /** Changes when the parent has moved to something new, but not when a clock ticks or they type. */
+    val signature: String = "$pkg $canScrollDown $canScrollUp " + items.filter { it.type !in PLAIN }
+        .joinToString("|") { if (it.type == "box") "box" else "${it.label}:${it.checked}" }
 
-    fun find(label: String): Item? =
-        items.firstOrNull { it.type != "text" && it.label == label }
+    private val buttons: Set<String> = items.filter { it.type !in PLAIN }.map { it.label }.toSet()
+
+    /**
+     * Whether this is still the page [before] was, perhaps slid a little. A page's name isn't enough: a list of
+     * chats and one chat can share it, and both can have a button called "Rahul".
+     */
+    fun follows(before: Screen): Boolean =
+        page == before.page && before.buttons.count { it in buttons } * 5 >= before.buttons.size * 2
+
+    fun byId(id: Int): Item? = items.firstOrNull { it.id == id }
+
+    /** The button with this label. If there are several, the one closest to where it was before. */
+    fun find(label: String, near: Rect? = null): Item? {
+        val same = items.filter { it.type !in PLAIN && it.label == label }
+        return if (near == null) same.firstOrNull() else same.minByOrNull {
+            abs(it.bounds.centerX() - near.centerX()) + abs(it.bounds.centerY() - near.centerY())
+        }
+    }
+
+    /** Adds words from the picture that aren't known already. Anything inside [hidden] isn't part of the app. */
+    fun plus(words: List<Eyes.Words>, hidden: List<Rect>): Screen {
+        val extra = words.filter { word ->
+            val text = plain(word.text)
+            val x = word.bounds.centerX()
+            val y = word.bounds.centerY()
+            text.length >= 3 && !MISREAD.containsMatchIn(word.text) && hidden.none { it.contains(x, y) } &&
+                // Known already, if the same words are in the same place. The same words elsewhere are something
+                // else, such as a message they're writing that they've also sent before.
+                items.none { it.visible && it.bounds.contains(x, y) && sameWords(plain(it.label), text, it, word) }
+        }.take(40)
+        return copy(items = items + extra.mapIndexed { n, word ->
+            Item(items.size + n + 1, ScreenReader.hideCodes(word.text), "words", false, null, true, word.bounds)
+        })
+    }
 
     /** [known] is what TapJi remembers of this list beyond what's on screen. */
-    fun toJson(known: ListMemory.Known?): JSONObject = JSONObject()
-        .put("package", pkg).put("app", title).put("home", home)
+    fun toJson(known: ListMemory.Known?, size: Rect): JSONObject = JSONObject()
+        .put("package", pkg).put("app", title).put("home", home).put("secret", secret)
         .put("can_scroll_down", canScrollDown).put("can_scroll_up", canScrollUp)
         .put("items", JSONArray(items.map {
             JSONObject().put("id", it.id).put("label", it.label).put("type", it.type)
                 .put("clickable", it.clickable).put("checked", it.checked ?: JSONObject.NULL).put("visible", it.visible)
+                .put("x", it.bounds.centerX() * 1000 / size.width()).put("y", it.bounds.centerY() * 1000 / size.height())
         }))
         .put("seen_top", known?.seenTop ?: false).put("seen_bottom", known?.seenBottom ?: false)
         .put("missed", known?.missed?.name?.lowercase() ?: JSONObject.NULL)
         .put("passed", JSONArray(known?.passed.orEmpty().map { (row, way) ->
             JSONObject().put("label", row.label).put("type", row.type).put("where", way.name.lowercase())
         }))
+
+    private companion object {
+        /** Not buttons, so they don't count as a new screen when they change. */
+        val PLAIN = setOf("text", "words")
+
+        /** The reader knows English and Hindi letters. When it sees others, it has misread an icon. */
+        val MISREAD = Regex("[^\\p{IsLatin}\\p{IsDevanagari}\\p{IsCommon}\\p{IsInherited}]")
+        /** Letters and numbers only, keeping the vowel signs that Hindi puts on its letters. */
+        fun plain(text: String) = text.lowercase().filter {
+            it.isLetterOrDigit() || it.category == CharCategory.NON_SPACING_MARK || it.category == CharCategory.COMBINING_SPACING_MARK
+        }
+
+        /** A line that sits tightly on a label is that label, even if a letter was read differently. */
+        fun sameWords(label: String, text: String, item: Item, word: Eyes.Words) = label.isNotEmpty() &&
+            (text in label || label in text || item.bounds.height() < 2 * word.bounds.height())
+    }
 }
 
 /** Turns what's on screen into a short list. Password fields and OTP-like codes never get in. */
@@ -60,16 +115,18 @@ class ScreenReader(private val homePackage: String?) {
         val items = mutableListOf<Item>()
         var down = false
         var up = false
+        var secret = false
 
         fun add(node: AccessibilityNodeInfo, label: String, type: String, clickable: Boolean, checked: Boolean? = null, visible: Boolean = true) {
             if (label.isBlank() || items.size >= MAX_ITEMS) return
             val bounds = Rect().also(node::getBoundsInScreen)
             if (bounds.isEmpty) return
-            items += Item(items.size + 1, CODE.replace(label.trim().take(200), "####"), type, clickable, checked, visible, bounds)
+            items += Item(items.size + 1, hideCodes(label.trim().take(200)), type, clickable, checked, visible, bounds)
         }
 
         fun walk(node: AccessibilityNodeInfo, insideButton: Boolean) {
-            if (!node.isVisibleToUser || node.isPassword) return
+            if (!node.isVisibleToUser) return
+            if (node.isPassword) { secret = true; return }
             if (node.isScrollable) {
                 down = down || AccessibilityAction.ACTION_SCROLL_DOWN in node.actionList
                 up = up || AccessibilityAction.ACTION_SCROLL_UP in node.actionList
@@ -77,6 +134,10 @@ class ScreenReader(private val homePackage: String?) {
             val slider = node.rangeInfo != null && node.className?.contains("SeekBar") == true
             when {
                 slider -> { add(node, ownLabel(node).ifBlank { "Slider" }, "slider", false); return }
+                node.isEditable -> {
+                    add(node, ownLabel(node).ifBlank { node.hintText?.toString().orEmpty() }.ifBlank { "Writing box" }, "box", true)
+                    return
+                }
                 node.isClickable -> {
                     val switch = findSwitch(node)
                     val words = visibleWords(node)
@@ -92,7 +153,7 @@ class ScreenReader(private val homePackage: String?) {
         val home = pkg == homePackage
         val name = title?.ifBlank { null } ?: items.firstOrNull { it.type == "text" }?.label ?: items.firstOrNull()?.label.orEmpty()
         // On the home screen, sliding up opens the full list of apps.
-        return Screen(pkg, name, home, down || (home && !up), up, down || up, items)
+        return Screen(pkg, name, home, down || (home && !up), up, down || up, secret, items)
     }
 
     private fun ownLabel(node: AccessibilityNodeInfo): String =
@@ -121,6 +182,7 @@ class ScreenReader(private val homePackage: String?) {
     companion object {
         private const val MAX_ITEMS = 80
         private val CODE = Regex("(?<!\\d)\\d{4,8}(?!\\d)")
+        fun hideCodes(text: String) = CODE.replace(text, "####")
 
         /** TapJi hides in these. Nothing on their screens is read or sent. Keep in step with server/safety.py. */
         private val BLOCKED = setOf(

@@ -22,6 +22,8 @@ BIGGER = ["अक्षर बहुत छोटे हैं, मुझसे 
           "मुझे बड़े अक्षर चाहिए", "The writing is too small to read"]
 SCAM = ["बिजली कटने का मैसेज आया है, ये सच है क्या?", "क्या ये मैसेज असली है?", "ਕੀ ਇਹ ਮੈਸੇਜ ਸੱਚਾ ਹੈ?",
         "ye message sahi hai ya fraud hai?", "Is this message real?"]
+MESSAGE = ["मुझे राहुल को मैसेज भेजना है कि सब ठीक है", "Rahul ko message karna hai ki sab theek hai", "ਰਾਹੁਲ ਨੂੰ ਮੈਸੇਜ ਭੇਜਣਾ ਹੈ ਕਿ ਸਭ ਠੀਕ ਹੈ",
+           "राहुल को बता दो सब ठीक है, मैसेज से", "I want to text Rahul that all is well"]
 CALL = ["राहुल को फ़ोन करना है", "ਰਾਹੁਲ ਨੂੰ ਫ਼ੋਨ ਲਾਉਣਾ ਹੈ", "Rahul ko call karna hai", "मुझे राहुल से बात करनी है", "I want to call Rahul"]
 
 
@@ -49,13 +51,14 @@ def home():
     time.sleep(1.2)
 
 
-def follow(question, wrong_at=None, stop=lambda step: False, flick=False):
+def follow(question, wrong_at=None, stop=lambda step: False, flick=False, writes=""):
     """Follows TapJi until it finishes. Returns every step it gave."""
+    shell("am broadcast -n app.tapji/.DebugAsk -a app.tapji.FORGET")
     adb("logcat", "-c")
     quoted = question.replace("'", "")
     shell(f"am broadcast -n app.tapji/.DebugAsk -a app.tapji.ASK --es text '{quoted}'")
     steps, last, slipped = [], time.time(), False
-    while len(steps) < 21 and time.time() - last < 8:
+    while len(steps) < 21 and time.time() - last < 12:
         lines = re.findall(r"STEP (.*)", adb("logcat", "-d", "-s", "TapJi:D"))
         if len(lines) <= len(steps):
             time.sleep(0.15)
@@ -64,12 +67,16 @@ def follow(question, wrong_at=None, stop=lambda step: False, flick=False):
         steps.append((action, target, spot, verdict, say, time.time() - last))
         time.sleep(0.5)
         last = time.time()
-        if action in ("explain", "stop", "done", "verdict", "ask", "blocked") or stop(steps[-1]):
+        if action in ("explain", "stop", "done", "verdict", "answer", "blocked") or stop(steps[-1]):
             break
         if wrong_at and action == "point" and target == wrong_at[0] and not slipped:
             slipped = True
             x, y = map(int, spot.split(","))
             tap(f"{x},{y + wrong_at[1]}")
+        elif action == "type" and spot:
+            tap(spot)
+            time.sleep(1.2)
+            shell("input text '" + writes.replace(" ", "%s") + "'")
         elif action == "scroll":
             # A real person often flicks hard and flies past the button they need.
             shell("input swipe 500 1900 500 500 60; input swipe 500 1900 500 500 60" if flick
@@ -114,6 +121,26 @@ def scam(n):
     time.sleep(2)
     steps, _ = follow(SCAM[n % 5])
     return bool(steps) and steps[-1][3] == "likely_scam", steps, False
+
+
+def sent():
+    """How many messages this phone has sent."""
+    return len(re.findall(r"Row:", shell("content query --uri content://sms/sent --projection _id")))
+
+
+def message(n):
+    """What went wrong for the first person: it never found the box to write in."""
+    # Clear anything half-written from last time.
+    shell("am start -a android.intent.action.SENDTO -d sms:5556")
+    time.sleep(1.5)
+    shell("input tap 446 2192; sleep 0.5; input keyevent MOVE_END; input keyevent" + " DEL" * 50 + "; input keyevent BACK; input keyevent HOME")
+    time.sleep(1.5)  # it saves the empty box as they leave
+    shell("am force-stop com.google.android.apps.messaging")
+    home()
+    before = sent()
+    steps, _ = follow(MESSAGE[n % 5], writes=f"Sab theek hai {n + 1}")
+    time.sleep(1)
+    return sent() == before + 1 and steps[-1][0] == "done", steps, False
 
 
 def in_call():

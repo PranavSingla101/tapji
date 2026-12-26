@@ -1,97 +1,205 @@
 {
- "package": "com.google.android.apps.nexuslauncher",
- "app": "At a glance",
- "can_scroll_down": true,
- "items": [
-  {
-   "id": 1,
-   "label": "At a glance",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 2,
-   "label": "Fri, Dec 25",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 3,
-   "label": "Play Store",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 4,
-   "label": "Gmail",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 5,
-   "label": "Photos",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 6,
-   "label": "YouTube",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 7,
-   "label": "Home",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 8,
-   "label": "Phone",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 9,
-   "label": "Messages",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 10,
-   "label": "Chrome",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 11,
-   "label": "Play Store",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 12,
-   "label": "Google search",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 13,
-   "label": "Google app",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 14,
-   "label": "Voice search",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 15,
-   "label": "Google Lens",
-   "type": "button",
-   "clickable": true
-  }
- ]
+"package": "com.google.android.apps.nexuslauncher",
+"app": "Home",
+"home": true,
+"secret": false,
+"can_scroll_down": true,
+"can_scroll_up": false,
+"items": [
+{
+"id": 1,
+"label": "At a glance",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 151
+},
+{
+"id": 2,
+"label": "Sat, Dec 26",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 199,
+"y": 148
+},
+{
+"id": 3,
+"label": "Play Store",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 156,
+"y": 676
+},
+{
+"id": 4,
+"label": "Gmail",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 385,
+"y": 676
+},
+{
+"id": 5,
+"label": "Photos",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 613,
+"y": 676
+},
+{
+"id": 6,
+"label": "YouTube",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 842,
+"y": 676
+},
+{
+"id": 7,
+"label": "Home",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 501
+},
+{
+"id": 8,
+"label": "Phone",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 156,
+"y": 820
+},
+{
+"id": 9,
+"label": "Messages",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 385,
+"y": 820
+},
+{
+"id": 10,
+"label": "Chrome",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 613,
+"y": 820
+},
+{
+"id": 11,
+"label": "Play Store",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 842,
+"y": 820
+},
+{
+"id": 12,
+"label": "Google search",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 500,
+"y": 910
+},
+{
+"id": 13,
+"label": "Google app",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 151,
+"y": 910
+},
+{
+"id": 14,
+"label": "Voice search",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 731,
+"y": 910
+},
+{
+"id": 15,
+"label": "Google Lens",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 848,
+"y": 910
+}
+],
+"seen_top": false,
+"seen_bottom": false,
+"missed": null,
+"passed": [],
+"happened": [],
+"phone": {
+"apps": [
+"Calendar",
+"Camera",
+"Chrome",
+"Clock",
+"Contacts",
+"Drive",
+"Files",
+"Gmail",
+"Google",
+"Maps",
+"Messages",
+"Phone",
+"Photos",
+"Play Store",
+"Safety",
+"Settings",
+"TMoble",
+"Voice Search",
+"YT Music",
+"YouTube"
+],
+"now": {
+"brightness": "78%",
+"automatic brightness": "off",
+"text size": "100% of normal",
+"dark mode": "off",
+"screen turns when tilted": "on",
+"ringer": "on",
+"ring volume": "71%",
+"video and music volume": "73%",
+"do not disturb": "off",
+"airplane mode": "off",
+"wi-fi": "on",
+"internet": "working",
+"battery": "100%",
+"free space": "80%"
+}
+}
 }

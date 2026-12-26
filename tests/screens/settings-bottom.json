@@ -1,56 +1,281 @@
 {
- "package": "com.android.settings",
- "app": "Settings",
- "can_scroll_down": false,
- "can_scroll_up": true,
- "items": [
-  {
-   "id": 1,
-   "label": "Location",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 2,
-   "label": "Safety & emergency",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 3,
-   "label": "Passwords, passkeys & accounts",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 4,
-   "label": "Digital Wellbeing & parental controls",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 5,
-   "label": "Google",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 6,
-   "label": "System",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 7,
-   "label": "About emulated device",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 8,
-   "label": "Tips & support",
-   "type": "button",
-   "clickable": true
-  }
- ]
+"package": "com.android.settings",
+"app": "Settings",
+"home": false,
+"secret": false,
+"can_scroll_down": false,
+"can_scroll_up": true,
+"items": [
+{
+"id": 1,
+"label": "Search settings",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 100
+},
+{
+"id": 2,
+"label": "Location",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 210
+},
+{
+"id": 3,
+"label": "Safety & emergency",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 306
+},
+{
+"id": 4,
+"label": "Passwords, passkeys & accounts",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 402
+},
+{
+"id": 5,
+"label": "Digital Wellbeing & parental controls",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 506
+},
+{
+"id": 6,
+"label": "Google",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 610
+},
+{
+"id": 7,
+"label": "System",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 706
+},
+{
+"id": 8,
+"label": "About emulated device",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 802
+},
+{
+"id": 9,
+"label": "Tips & support",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 899
+},
+{
+"id": 10,
+"label": "Emergency SOS, medical info, alerts",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 448,
+"y": 322
+},
+{
+"id": 11,
+"label": "Suggestions for sign-in & autofill",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 426,
+"y": 418
+},
+{
+"id": 12,
+"label": "ত controls",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 219,
+"y": 508
+},
+{
+"id": 13,
+"label": "Screen time, app timers, bedtime schedules",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 505,
+"y": 535
+},
+{
+"id": 14,
+"label": "Services & preferences",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 350,
+"y": 627
+},
+{
+"id": 15,
+"label": "Languages, gestures, time, backup",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 441,
+"y": 723
+},
+{
+"id": 16,
+"label": "sdk_gphone64_arm64",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 344,
+"y": 819
+},
+{
+"id": 17,
+"label": "Help articles, phone & chat",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 377,
+"y": 915
+}
+],
+"seen_top": true,
+"seen_bottom": true,
+"missed": null,
+"passed": [
+{
+"label": "Network & internet",
+"type": "button",
+"where": "above"
+},
+{
+"label": "Connected devices",
+"type": "button",
+"where": "above"
+},
+{
+"label": "Apps",
+"type": "button",
+"where": "above"
+},
+{
+"label": "Notifications",
+"type": "button",
+"where": "above"
+},
+{
+"label": "Battery",
+"type": "button",
+"where": "above"
+},
+{
+"label": "Storage",
+"type": "button",
+"where": "above"
+},
+{
+"label": "Sound & vibration",
+"type": "button",
+"where": "above"
+},
+{
+"label": "Display & touch",
+"type": "button",
+"where": "above"
+},
+{
+"label": "Wallpaper & style",
+"type": "button",
+"where": "above"
+},
+{
+"label": "Accessibility",
+"type": "button",
+"where": "above"
+},
+{
+"label": "Security & privacy",
+"type": "button",
+"where": "above"
+}
+],
+"happened": [],
+"phone": {
+"apps": [
+"Calendar",
+"Camera",
+"Chrome",
+"Clock",
+"Contacts",
+"Drive",
+"Files",
+"Gmail",
+"Google",
+"Maps",
+"Messages",
+"Phone",
+"Photos",
+"Play Store",
+"Safety",
+"Settings",
+"TMoble",
+"Voice Search",
+"YT Music",
+"YouTube"
+],
+"now": {
+"brightness": "78%",
+"automatic brightness": "off",
+"text size": "100% of normal",
+"dark mode": "off",
+"screen turns when tilted": "on",
+"ringer": "on",
+"ring volume": "71%",
+"video and music volume": "73%",
+"do not disturb": "off",
+"airplane mode": "off",
+"wi-fi": "on",
+"internet": "working",
+"battery": "100%",
+"free space": "80%"
+}
+}
 }

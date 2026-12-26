@@ -1,6 +1,5 @@
-"""Checks TapJi's own rules with the Sarvam models replaced by stand-ins. Needs no API key."""
+"""Checks TapJi's own rules, with the models replaced by stand-ins. Needs no API key."""
 
-import asyncio
 import json
 import sys
 from pathlib import Path
@@ -10,6 +9,8 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "server"))
 import app as tapji  # noqa: E402
+import brain  # noqa: E402
+import checks  # noqa: E402
 import safety  # noqa: E402
 import sarvam  # noqa: E402
 
@@ -19,25 +20,25 @@ def screen(*labels, package="com.android.settings", **about):
     return {"package": package, "items": items, **about}
 
 
-def button(n, label, **extra):
-    return {"id": n, "label": label, "type": "button", "clickable": True, "checked": None, "visible": True, **extra}
-
-
-NOTHING_HERE = (None, 0.9, "wrong")
+def idea(action, number=None, name=None, say="", **more):
+    return {"action": action, "id": number, "name": name, "say": say, **more}
 
 
 @pytest.fixture
 def models(monkeypatch):
-    """Stand-ins that record what each model was sent."""
-    m = {"kind": ("guide", 0.95), "steps": [], "seen": [], "heard": ("", None, 0.0)}
+    """`ideas` is what the brain says, in order. The rest records what each model was sent."""
+    m = {"ideas": [], "facts": [], "problems": [], "seen": [], "decide": ("yes", 0.9), "heard": ("", None, 0.0)}
+
+    async def think(prompt, question):
+        facts, _, problem = question.partition("\n\nYour last suggestion")
+        m["facts"].append(json.loads(facts))
+        m["problems"].append(problem)
+        nxt = m["ideas"].pop(0) if m["ideas"] else idea("nonsense")
+        return nxt if isinstance(nxt, str) else json.dumps(nxt)
 
     async def decide(state, question, options):
         m["seen"].append(state)
-        return m["kind"]
-
-    async def pick(goal, app, items, passed=()):
-        m["seen"].append([*items, *passed])
-        return m["steps"].pop(0)
+        return m["decide"]
 
     async def write(task, facts, language):
         m["seen"].append(facts)
@@ -49,7 +50,7 @@ def models(monkeypatch):
     async def listen(audio):
         return m["heard"]
 
-    for f in (decide, pick, write, speak, listen):
+    for f in (think, decide, write, speak, listen):
         monkeypatch.setattr(sarvam, f.__name__, f)
     tapji.sessions.clear()
     return m
@@ -58,9 +59,9 @@ def models(monkeypatch):
 client = TestClient(tapji.app)
 
 
-def ask(where, text="screen is too bright", language="hi-IN", **kw):
+def ask(where, text="screen is too bright", language="en-IN", in_task=False, **kw):
     r = client.post("/ask", data={"session": "a", "screen": json.dumps(where), "text": text,
-                                  "language": language}, **kw)
+                                  "language": language, "in_task": in_task}, **kw)
     assert r.status_code == 200, r.text
     return r.json()
 
@@ -69,180 +70,221 @@ def go_next(where):
     return client.post("/next", json={"session": "a", "screen": where}).json()
 
 
-def test_points_then_recovers_from_a_wrong_press_then_explains(models):
-    models["steps"] = [(button(2, "Display"), 0.9, "menu"), NOTHING_HERE,
-                       (button(1, "Brightness", type="slider"), 0.9, "right")]
-    first = ask(screen("Battery", "Display"))
-    assert first["target"] == {"id": 2, "label": "Display"} and first["say"] == "Display दबाइए।"
-    assert go_next(screen("Battery Saver"))["action"] == "back"
-    slider = screen("Brightness")
-    slider["items"][0].update(type="slider", clickable=False)
-    last = go_next(slider)
-    assert last["action"] == "explain" and last["target"]["label"] == "Brightness"
+# ---- Following the task ----
 
+def test_points_then_remembers_what_happened(models):
+    models["ideas"] = [idea("point", 2, "Display", "Press Display.", new_goal="dim the screen", screen="Settings"),
+                       idea("back", say="Go back once.", left_to_do="open Display")]
+    first = ask(screen("Battery", "Display"))
+    assert first["target"] == {"id": 2, "label": "Display"} and first["say"] == "Press Display."
+    assert go_next(screen("Battery Saver", app="Battery", happened=["pressed Battery"]))["action"] == "back"
+    facts = models["facts"][1]
+    assert "too bright" in facts["goal"] and "dim the screen" in facts["goal"]
+    assert facts["what_happened"][0]["told"] == "point Display"
+    assert "pressed Battery" in facts["what_happened"][0]["they"]
+
+
+def test_works_out_a_press_the_app_did_not_report(models):
+    models["ideas"] = [idea("point", 1, "SMS", "Press SMS."), idea("done", say="It's sent.")]
+    ask(screen("SMS"))
+    assert go_next(screen("Rahul"))["action"] == "done"
+    assert "pressed 'SMS'" in models["facts"][1]["what_happened"][0]["they"][0]
+
+
+def test_notices_what_changed_after_a_press(models):
+    models["ideas"] = [idea("point", 4, "SMS", "Press SMS."), idea("point", 1, "Back", "Press Back."), idea("done", say="It's sent.")]
+    ask(screen("Back", "Rahul", "Call", "SMS"))
+    go_next(screen("Back", "Rahul", "Call", "All is well"))
+    go_next(screen("Start chat", "Search"))
+    assert [h["then"] for h in models["facts"][-1]["what_happened"]] == [
+        {"appeared": ["All is well"], "went_away": ["SMS"]}, "a different page opened"]
+
+
+def test_notices_a_new_message_that_says_the_same_as_an_old_one(models):
+    models["ideas"] = [idea("point", 4, "SMS", "Press SMS."), idea("done", say="It's sent.")]
+    ask(screen("Back", "Rahul", "ok", "SMS"))
+    go_next(screen("Back", "Rahul", "ok", "ok"))
+    assert models["facts"][-1]["what_happened"][0]["then"] == {"appeared": ["ok"], "went_away": ["SMS"]}
+
+
+def test_an_empty_box_after_pressing_send_means_it_was_sent(models):
+    models["ideas"] = [idea("type", 2, "Text message", "Press here and write."), idea("point", 2, "SMS", "Press SMS."), idea("done", say="It's sent.")]
+
+    def chat(*labels):
+        where = screen(*labels)
+        for i in where["items"]:
+            if i["label"] == "Text message":
+                i.update(type="words", clickable=False)
+        return where
+
+    ask(chat("Rahul", "Text message"))
+    go_next({**chat("Rahul", "SMS"), "happened": ["started typing"]})
+    go_next(chat("Rahul", "Text message"))
+    assert "has been sent" in models["facts"][-1]["what_happened"][-1]["meaning"]
+
+
+def test_a_message_moving_from_the_box_to_the_chat_is_a_change(models):
+    models["ideas"] = [idea("point", 4, "SMS", "Press SMS."), idea("done", say="It's sent.")]
+    writing = screen("Back", "Rahul", "ok", "SMS")
+    writing["items"][2].update(type="words", clickable=False)
+    ask(writing)
+    go_next(screen("Back", "Rahul", "ok"))
+    assert models["facts"][-1]["what_happened"][0]["then"]["appeared"] == ["ok"]
+
+
+def test_a_new_request_starts_with_a_clean_memory(models):
+    models["ideas"] = [idea("point", 1, "Display", "Press Display."), idea("point", 1, "Phone", "Press Phone.", new_goal="call Rahul")]
+    ask(screen("Display"))
+    ask(screen("Phone"), "call Rahul", in_task=True)
+    s = tapji.sessions["a"]
+    assert s.goal.startswith("call Rahul") and [h["told"] for h in s.history] == ["point Phone"]
+
+
+def test_an_answer_keeps_the_task_going(models):
+    models["ideas"] = [idea("point", 1, "Display", "Press Display."), idea("answer", say="Brightness is in there."),
+                       idea("back", say="Go back.")]
+    ask(screen("Display"))
+    assert ask(screen("Display"), "why?", in_task=True)["action"] == "answer"
+    assert go_next(screen("Sound"))["action"] == "back"
+
+
+def test_nothing_happens_once_the_task_is_over(models):
+    models["ideas"] = [idea("done", say="Great.")]
+    ask(screen("Display"), "it's fine now")
+    assert go_next(screen("Display"))["action"] == "stop"
+
+
+def test_asking_again_after_it_is_done_starts_again(models):
+    models["ideas"] = [idea("point", 1, "Rahul", "Press Rahul."), idea("done", say="It's sent."), idea("point", 1, "Rahul", "Press Rahul.")]
+    ask(screen("Rahul"), "message Rahul")
+    go_next(screen("Sent"))
+    assert ask(screen("Rahul"), "message Rahul")["action"] == "point"
+    facts = models["facts"][-1]
+    assert facts["goal"] is None and "message Rahul" in facts["finished_task"] and facts["what_happened"] == []
+    assert tapji.sessions["a"].active
+
+
+def test_a_slider_ends_the_task_so_they_can_take_their_time(models):
+    models["ideas"] = [idea("point", 1, "Brightness", "Slide this to the left.")]
+    where = screen("Brightness")
+    where["items"][0].update(type="slider", clickable=False)
+    assert ask(where)["action"] == "explain" and not tapji.sessions["a"].active
+
+
+def test_shows_only_settings_that_changed(models):
+    models["ideas"] = [idea("point", 1, "Display", "Press Display."), idea("done", say="Done.")]
+    ask(screen("Display", phone={"now": {"brightness": "78%", "wi-fi": "on"}}))
+    go_next(screen("Display", phone={"now": {"brightness": "20%", "wi-fi": "on"}}))
+    assert models["facts"][1]["phone_at_start"] == {"brightness": "78%"}
+
+
+# ---- Checking the brain ----
 
 def test_never_points_at_something_that_is_not_there(models):
-    models["steps"] = [(button(9, "Display"), 0.9, "menu"), (button(1, "Display"), 0.9, "menu")]
-    for _ in range(2):
-        assert ask(screen("Battery"))["target"] is None
+    models["ideas"] = [idea("point", 9, "Display")] * 3
+    r = ask(screen("Battery"))
+    assert r["target"] is None and r["action"] == "stop"
+    assert "Display" in models["problems"][1]
 
 
-def test_looks_elsewhere_instead_of_guessing(models):
-    models["steps"] = [(button(1, "Battery"), 0.3, "menu")] * 5
-    assert ask(screen("Battery", can_scroll_down=True))["action"] == "scroll"
-    assert ask(screen("Battery", can_scroll_up=True))["action"] == "scroll_up"
+def test_the_name_wins_when_the_number_is_wrong(models):
+    models["ideas"] = [idea("point", 1, "Display", "Press Display.")]
+    assert ask(screen("Battery", "Display"))["target"] == {"id": 2, "label": "Display"}
+
+
+def test_plain_text_cannot_be_pressed_but_words_from_the_picture_can(models):
+    where = screen("Texting with Rahul", "Text message")
+    where["items"][0].update(type="text", clickable=False)
+    where["items"][1].update(type="words", clickable=False)
+    models["ideas"] = [idea("point", 1, "Texting with Rahul"), idea("type", 2, "Text message", "Press here and write.")]
+    r = ask(where)
+    assert r["action"] == "type" and r["target"]["label"] == "Text message"
+
+
+def test_still_says_the_step_when_the_writing_box_was_not_found(models):
+    models["ideas"] = [idea("type", say="Press the box at the bottom and write.")]
+    r = ask(screen("Rahul", "Call"))
+    assert (r["action"], r["target"]) == ("type", None) and "bottom" in r["say"]
+
+
+def test_does_not_go_round_in_circles(models):
+    """What happened to the first person: Rahul, back, Rahul, back..."""
+    rahul = idea("point", 1, "Rahul", "Press Rahul.")
+    models["ideas"] = [rahul, idea("back", say="Go back."), rahul, idea("back", say="Go back."), rahul, idea("answer", say="What next?")]
+    ask(screen("Rahul", app="Messages"))
+    go_next(screen("Call", app="Details"))
+    go_next(screen("Rahul", app="Messages"))
+    go_next(screen("Call", app="Details"))
+    assert go_next(screen("Rahul", app="Messages"))["action"] == "answer"
+    assert "twice" in models["problems"][-1]
+
+
+def test_does_not_slide_past_the_end(models):
+    models["ideas"] = [idea("scroll_down"), idea("back", say="Go back.")]
     assert ask(screen("Battery"))["action"] == "back"
-    assert ask(screen("Battery", home=True, can_scroll_down=True))["action"] == "scroll"
-    assert ask(screen("Battery", home=True))["action"] == "stop"
 
 
-def test_goes_back_from_a_wrong_page_even_if_it_scrolls(models):
-    models["steps"] = [NOTHING_HERE]
-    assert ask(screen("Battery Saver", can_scroll_down=True))["action"] == "back"
-
-
-def test_does_not_name_a_button_by_words_nobody_can_see(models):
-    s = screen("Make larger")
-    s["items"][0]["visible"] = False
-    models["steps"] = [(button(1, "Make larger"), 0.9, "right")]
-    assert ask(s, language="en-IN")["say"] == "Press here."
-
-
-def test_trusts_the_page_it_sent_them_to(models):
-    models["steps"] = [(button(1, "Display"), 0.9, "menu"), NOTHING_HERE]
-    ask(screen("Display"))
-    assert go_next(screen("Dark theme", app="Display", can_scroll_down=True))["action"] == "scroll"
-
-
-def test_never_goes_back_to_a_dead_end(models):
-    """What happened to the first person who spoke to TapJi: System, back, System, back..."""
-    models["steps"] = [(button(1, "System"), 0.95, "menu"), NOTHING_HERE, (None, 0.9, "menu")]
-    assert ask(screen("System", can_scroll_up=True))["action"] == "point"
-    assert go_next(screen("Languages", app="System"))["action"] == "back"
-    assert go_next(screen("System", can_scroll_up=True))["action"] == "scroll_up"
-    assert "System" not in str(models["seen"][-1])
-
-
-def test_a_weak_guess_waits_until_the_whole_list_is_seen(models):
-    models["steps"] = [(button(1, "System"), 0.85, "menu")] * 4
-    assert ask(screen("System", can_scroll_down=True))["action"] == "scroll"
-    assert go_next(screen("System", can_scroll_up=True, seen_bottom=True))["action"] == "scroll_up"
-    ends = {"seen_bottom": True, "seen_top": True}
-    assert go_next(screen("System", can_scroll_down=True, missed="below", **ends))["action"] == "scroll"
-    assert go_next(screen("System", can_scroll_down=True, **ends))["action"] == "point"
+def test_does_not_look_for_an_app_the_phone_does_not_have(models):
+    models["ideas"] = [idea("scroll_down", app="missing"), idea("answer", say="WhatsApp isn't on this phone.")]
+    assert ask(screen("Phone", home=True, can_scroll_down=True), "open WhatsApp")["action"] == "answer"
 
 
 def test_says_which_way_to_a_button_they_flew_past(models):
-    models["steps"] = [({"id": -1, "label": "Display", "type": "button", "clickable": True, "visible": True,
-                         "checked": None, "where": "above"}, 0.95, "menu")]
-    r = ask(screen("System", can_scroll_up=True, passed=[{"label": "Display", "where": "above"}]), language="en-IN")
-    assert (r["action"], r["watch"], r["then"]) == ("scroll_up", "Display", "Press Display.")
-    assert "Display" in r["say"] and r["target"] is None
+    models["ideas"] = [idea("scroll_up", None, "Display")]
+    r = ask(screen("System", can_scroll_up=True, passed=[{"label": "Display", "where": "above"}]))
+    assert (r["action"], r["watch"], r["then"]) == ("scroll_up", "Display", "Press Display.") and "Display" in r["say"]
 
 
-def test_done_ends_the_task_instead_of_starting_one(models):
-    """The first person said "it's lower now" and was told to say it again."""
-    models["steps"] = [(button(1, "Display"), 0.9, "menu")]
-    ask(screen("Display"))
-    models["kind"] = ("finished", 0.9)
-    assert ask(screen("Display"), "हो गया")["action"] == "done"
-    assert tapji.sessions["a"].goal == "" and tapji.sessions["a"].last_goal
+def test_pointing_at_a_writing_box_means_writing(models):
+    where = screen("Text message", "Search settings")
+    where["items"][0].update(type="words", clickable=False)
+    models["ideas"] = [idea("point", 1, "Text message", "Press here and write."), idea("point", 2, "Search settings", "Press it.")]
+    assert ask(where)["action"] == "type"
+    assert go_next(where)["action"] == "point"
 
 
-def test_why_still_works_after_the_task(models):
-    tapji.sessions["a"] = tapji.Session(last_goal="brightness")
-    models["kind"] = ("why", 0.9)
-    assert ask(screen("Display"), "ये क्यों?")["action"] == "why"
+def test_asks_prism_before_anything_risky(models):
+    models["decide"] = ("no", 0.9)
+    models["ideas"] = [idea("point", 1, "Delete all photos", "Press it."), idea("answer", say="Do you want to delete photos?")]
+    assert ask(screen("Delete all photos"), "my phone is full")["action"] == "answer"
+    assert models["seen"][0]["button"] == "Delete all photos"
 
 
-def test_does_not_say_no_problem_when_nobody_did_anything_wrong(models):
-    models["steps"] = [NOTHING_HERE] * 2
-    assert ask(screen("Battery Saver"), language="en-IN")["say"] == "First, go back from here."
-    assert ask(screen("Chats", package="com.whatsapp"), language="en-IN")["action"] == "home"
+def test_unreadable_ideas_get_another_try(models):
+    models["ideas"] = ["Sure! Press Display.", '```json\n{"action": "tap", "id": 1, "name": "Display", "say": "Press Display."}\n```']
+    assert ask(screen("Display"))["target"]["label"] == "Display"
+
+
+# ---- What gets said ----
+
+@pytest.mark.parametrize("say, fit", [
+    ("Display दबाइए।", True), ("नीचे Display & touch दबाइए।", True), ("राहुल की चैट खोलिए, फिर Rahul दबाइए।", True),
+    ("Aap yahan dabaiye", False), ("", False), ("आपने गलत बटन दबाया।", False), ("Battery दबाइए।", False), ("Battery के नीचे Display दबाइए।", True),
+    ("दबाइए " * 40, False)])
+def test_only_says_words_that_are_fit_to_speak(say, fit):
+    items = [{"label": label, "clickable": True, "visible": True} for label in ("Display", "Battery", "Rahul")]
+    target = items[2] if "Rahul" in say else items[0]
+    assert checks.good_words(say, "hi-IN", "point", items, target) is fit
+
+
+def test_uses_a_written_line_when_the_brain_slips_into_english_letters(models):
+    models["ideas"] = [idea("point", 1, "Display", "Display dabaiye")]
+    assert ask(screen("Display"), language="hi-IN")["say"] == "Display दबाइए।"
+
+
+def test_does_not_name_a_button_by_words_nobody_can_see(models):
+    where = screen("Make larger")
+    where["items"][0]["visible"] = False
+    models["ideas"] = [idea("point", 1, "Make larger")]
+    assert ask(where)["say"] == "Press here."
+    assert models["facts"][0]["on_screen"][0]["type"] == "icon"
 
 
 def test_only_speaks_what_tapji_said(models):
-    models["steps"] = [(button(1, "Display"), 0.9, "menu")]
+    models["ideas"] = [idea("point", 1, "Display", "Press Display.")]
     r = ask(screen("Display"))
-    assert client.post("/speak", json={"text": r["say"], "language": "hi-IN"}).json() == {"audio": "audio"}
-    assert client.post("/speak", json={"text": "anything else", "language": "hi-IN"}).status_code == 404
-
-
-def test_stops_suggesting_a_button_after_three_tries(models):
-    models["steps"] = [(button(1, "Help"), 0.95, "menu"), NOTHING_HERE] * 4
-    ask(screen("Help"))
-    for _ in range(5):
-        go_next(screen("Help"))
-    go_next(screen("Help"))
-    assert "Help" not in str(models["seen"][-1])
-
-
-def test_says_done_when_the_switch_flips(models):
-    def dark(on):
-        s = screen("Dark theme")
-        s["items"][0].update(type="switch", checked=on)
-        return s
-
-    models["steps"] = [(button(1, "Dark theme", type="switch", checked=False), 0.9, "right")] * 2
-    assert ask(dark(False))["action"] == "point"
-    assert go_next(dark(False))["action"] == "point"
-    assert go_next(dark(True))["action"] == "done"
-
-
-def test_payment_apps_are_never_read(models):
-    pay = screen("Balance", package="net.one97.paytm")
-    assert ask(pay)["action"] == "blocked" and go_next(pay)["action"] == "blocked"
-    assert models["seen"] == []
-
-
-def test_an_app_listed_twice_is_offered_once(monkeypatch):
-    asked = {}
-
-    class Decisions:
-        async def create(self, questions, **_):
-            asked.update(questions["next"]["criteria"])
-            answer = type("A", (), {"choice": "press_1", "probabilities": {"press_1": 0.9, "none": 0.1}})
-            return type("R", (), {"answers": {"next": answer, "place": answer}})
-
-    monkeypatch.setattr(sarvam, "client", lambda: type("C", (), {"decisions": Decisions()}))
-    target, *_ = asyncio.run(sarvam.pick("goal", "home", [button(1, "Settings"), button(2, "Settings")]))
-    assert target["id"] == 1 and list(asked) == ["press_1", "none"]
-
-
-def test_codes_and_passwords_never_reach_a_model(models):
-    models["steps"] = [NOTHING_HERE]
-    where = screen("Your OTP is 482913")
-    where["items"].append({"id": 2, "label": "hunter2", "clickable": True, "password": True})
-    ask(where)
-    sent = json.dumps(models["seen"])
-    assert "482913" not in sent and "hunter2" not in sent and "####" in sent
-
-
-def test_money_points_at_the_app_and_ends(models):
-    models["kind"] = ("send_money", 0.9)
-    r = ask(screen("Chrome", "Paytm", package="launcher"), "how do I send money")
-    assert r["target"]["label"] == "Paytm" and r["final"] is True
-    assert go_next(screen("Chrome"))["action"] == "stop"
-    assert ask(screen("Chrome", package="launcher"))["target"] is None
-
-
-def test_an_unsure_all_clear_becomes_not_sure(models, monkeypatch):
-    answers = [("check_message", 0.9), ("no_warning_signs", 0.55)]
-
-    async def decide(*_):
-        return answers.pop(0)
-
-    monkeypatch.setattr(sarvam, "decide", decide)
-    assert ask(screen("Hello"), "is this real?")["verdict"] == "not_sure"
-
-
-def test_a_short_word_does_not_switch_language_mid_task(models):
-    clip = {"files": {"audio": ("q.wav", b"x")}}
-    models["steps"] = [NOTHING_HERE]
-    models["heard"] = ("ਸਕ੍ਰੀਨ", "pa-IN", 0.95)
-    assert ask(screen("A"), "", **clip)["language"] == "pa-IN"
-    models["kind"], models["heard"] = ("why", 0.9), ("haan", "hi-IN", 0.95)
-    assert ask(screen("A"), "", **clip)["language"] == "pa-IN"
+    assert client.post("/speak", json={"text": r["say"], "language": "en-IN"}).json() == {"audio": "audio"}
+    assert client.post("/speak", json={"text": "anything else", "language": "en-IN"}).status_code == 404
 
 
 def test_other_languages_are_translated_without_changing_the_button_name(models, monkeypatch):
@@ -253,9 +295,8 @@ def test_other_languages_are_translated_without_changing_the_button_name(models,
         return "{label} টিপুন।"
 
     monkeypatch.setattr(sarvam, "translate_line", translate_line)
-    models["steps"] = [(button(1, "Display"), 0.9, "menu")]
-    assert ask(screen("Display"), language="bn-IN")["say"] == "Display টিপুন।"
-    assert sent == ["Press {label}."]
+    models["ideas"] = [idea("point", 1, "Display")]
+    assert ask(screen("Display"), language="bn-IN")["say"] == "Display টিপুন।" and sent == ["Press {label}."]
 
 
 def test_falls_back_to_english_if_translation_fails(models, monkeypatch):
@@ -263,17 +304,70 @@ def test_falls_back_to_english_if_translation_fails(models, monkeypatch):
         raise RuntimeError
 
     monkeypatch.setattr(sarvam, "translate_line", broken)
-    models["steps"] = [(button(1, "Display"), 0.9, "menu")]
+    models["ideas"] = [idea("point", 1, "Display")]
     assert ask(screen("Display"), language="ta-IN")["say"] == "Press Display."
 
 
+def test_a_short_word_does_not_switch_language_mid_task(models):
+    clip = {"files": {"audio": ("q.wav", b"x")}}
+    models["ideas"] = [idea("back"), idea("back")]
+    models["heard"] = ("ਸਕ੍ਰੀਨ", "pa-IN", 0.95)
+    assert ask(screen("A"), "", **clip)["language"] == "pa-IN"
+    models["heard"] = ("haan", "hi-IN", 0.95)
+    assert ask(screen("A"), "", in_task=True, **clip)["language"] == "pa-IN"
+
+
+# ---- Money, messages and private things ----
+
+def test_payment_apps_are_never_read(models):
+    pay = screen("Balance", package="net.one97.paytm")
+    assert ask(pay)["action"] == "blocked" and go_next(pay)["action"] == "blocked"
+    assert models["facts"] == [] and models["seen"] == []
+
+
+def test_money_points_at_the_app_and_stops(models):
+    models["ideas"] = [idea("point", 2, "Paytm")]
+    r = ask(screen("Chrome", "Paytm", package="launcher", home=True), "how do I send money")
+    assert r["target"]["label"] == "Paytm" and r["final"] is True
+    assert go_next(screen("Chrome"))["action"] == "stop"
+
+
+def test_stops_at_a_page_that_wants_card_details(models):
+    where = screen("Card number", package="com.android.chrome")
+    where["items"][0]["type"] = "box"
+    assert ask(where)["action"] == "stop" and models["facts"] == []
+
+
+def test_codes_and_passwords_never_reach_a_model(models):
+    models["ideas"] = [idea("back")]
+    where = screen("Your OTP is 482913")
+    where["items"].append({"id": 2, "label": "hunter2", "clickable": True, "password": True})
+    ask(where)
+    sent = json.dumps(models["facts"])
+    assert "482913" not in sent and "hunter2" not in sent and "####" in sent
+
+
+def test_messages_are_checked_only_when_they_ask(models):
+    models["ideas"] = [idea("check_message"), idea("point", 1, "Display", "Press Display."), idea("check_message"), idea("back", say="Go back.")]
+    models["decide"] = ("likely_scam", 0.9)
+    assert ask(screen("You won a prize"), "is this real?")["verdict"] == "likely_scam"
+    ask(screen("Display"))
+    assert go_next(screen("You won a prize"))["action"] == "back"
+
+
+def test_an_unsure_all_clear_becomes_not_sure(models):
+    models["ideas"], models["decide"] = [idea("check_message")], ("no_warning_signs", 0.55)
+    assert ask(screen("Hello"), "is this real?")["verdict"] == "not_sure"
+
+
 def test_stops_after_too_many_steps(models):
-    models["steps"] = [NOTHING_HERE] * 30
-    ask(screen("A"))
-    assert [go_next(screen("A"))["action"] for _ in range(20)][-1] == "stop"
+    models["ideas"] = [idea("point", 1, f"B{n}", "Press it.") for n in range(30)]
+    ask(screen("B0"))
+    assert [go_next(screen(f"B{n}", app=str(n)))["action"] for n in range(1, 28)][-1] == "stop"
 
 
 def test_unknown_words_and_bad_screens(models):
-    assert ask(screen("A"), "")["action"] == "ask"
+    assert ask(screen("A"), "")["say"] == "Please say that again."
     assert client.post("/ask", data={"session": "a", "screen": "nope"}).status_code == 422
     assert safety.is_blocked("com.example.mybank") and not safety.is_blocked("com.whatsapp")
+    assert brain.read("no json here") is None

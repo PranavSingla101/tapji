@@ -1,79 +1,271 @@
 {
- "package": "com.android.settings",
- "app": "Settings",
- "can_scroll_down": true,
- "items": [
-  {
-   "id": 1,
-   "label": "Settings",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 2,
-   "label": "Search settings",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 3,
-   "label": "Storage",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 4,
-   "label": "Sound & vibration",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 5,
-   "label": "Display & touch",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 6,
-   "label": "Wallpaper & style",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 7,
-   "label": "Accessibility",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 8,
-   "label": "Security & privacy",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 9,
-   "label": "Location",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 10,
-   "label": "Safety & emergency",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 11,
-   "label": "Passwords, passkeys & accounts",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 12,
-   "label": "Digital Wellbeing & parental controls",
-   "type": "button",
-   "clickable": true
-  }
- ]
+"package": "com.android.settings",
+"app": "Settings",
+"home": false,
+"secret": false,
+"can_scroll_down": true,
+"can_scroll_up": true,
+"items": [
+{
+"id": 1,
+"label": "Search settings",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 100
+},
+{
+"id": 2,
+"label": "Storage",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 175
+},
+{
+"id": 3,
+"label": "Sound & vibration",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 251
+},
+{
+"id": 4,
+"label": "Display & touch",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 347
+},
+{
+"id": 5,
+"label": "Wallpaper & style",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 444
+},
+{
+"id": 6,
+"label": "Accessibility",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 540
+},
+{
+"id": 7,
+"label": "Security & privacy",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 636
+},
+{
+"id": 8,
+"label": "Location",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 732
+},
+{
+"id": 9,
+"label": "Safety & emergency",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 829
+},
+{
+"id": 10,
+"label": "Passwords, passkeys & accounts",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 912
+},
+{
+"id": 11,
+"label": "৩uy5",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 257,
+"y": 151
+},
+{
+"id": 12,
+"label": "48% used-৪.39 GB free",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 355,
+"y": 170
+},
+{
+"id": 13,
+"label": "Volume, haptics, D০ Not Disturb",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 413,
+"y": 267
+},
+{
+"id": 14,
+"label": "Dark theme, font size, touch",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 385,
+"y": 363
+},
+{
+"id": 15,
+"label": "Colors, themed icons, app grid",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 402,
+"y": 460
+},
+{
+"id": 16,
+"label": "Display, interaction, audio",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 367,
+"y": 557
+},
+{
+"id": 17,
+"label": "App security, device lock, permissions",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 462,
+"y": 653
+},
+{
+"id": 18,
+"label": "Emergency SOS, medical info, alerts",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 447,
+"y": 844
+},
+{
+"id": 19,
+"label": "Suggestions for sign-in & autofill",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 419,
+"y": 941
+}
+],
+"seen_top": true,
+"seen_bottom": false,
+"missed": null,
+"passed": [
+{
+"label": "Network & internet",
+"type": "button",
+"where": "below"
+},
+{
+"label": "Connected devices",
+"type": "button",
+"where": "below"
+},
+{
+"label": "Apps",
+"type": "button",
+"where": "below"
+},
+{
+"label": "Notifications",
+"type": "button",
+"where": "below"
+},
+{
+"label": "Battery",
+"type": "button",
+"where": "below"
+}
+],
+"happened": [],
+"phone": {
+"apps": [
+"Calendar",
+"Camera",
+"Chrome",
+"Clock",
+"Contacts",
+"Drive",
+"Files",
+"Gmail",
+"Google",
+"Maps",
+"Messages",
+"Phone",
+"Photos",
+"Play Store",
+"Safety",
+"Settings",
+"TMoble",
+"Voice Search",
+"YT Music",
+"YouTube"
+],
+"now": {
+"brightness": "78%",
+"automatic brightness": "off",
+"text size": "100% of normal",
+"dark mode": "off",
+"screen turns when tilted": "on",
+"ringer": "on",
+"ring volume": "71%",
+"video and music volume": "73%",
+"do not disturb": "off",
+"airplane mode": "off",
+"wi-fi": "on",
+"internet": "working",
+"battery": "100%",
+"free space": "80%"
+}
+}
 }

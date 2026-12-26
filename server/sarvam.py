@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import os
 from functools import lru_cache
 
@@ -10,12 +11,13 @@ from sarvamai import AsyncSarvamAI
 
 from lines import LANGUAGES, VOICES
 
+log = logging.getLogger("tapji")
 _audio_cache: dict[tuple[str, str], str] = {}
 _being_made: dict[tuple[str, str], asyncio.Task] = {}
 _line_cache: dict[tuple[str, str], str] = {}
 
-# Going back is decided in code, and searching means typing, which is harder than looking.
-SKIP = {"navigate up", "back", "search settings"}
+# Chosen by testing six models on the same screens. See tests/brain_test.py.
+BRAINS = [("deepseekv4.1-flash-1214", {"reasoning_effort": "none"}), ("gemma4", {})]
 
 
 @lru_cache
@@ -47,49 +49,19 @@ async def decide(state: dict, question: str, options: dict[str, str]) -> tuple[s
     return answer.choice, answer.probabilities[answer.choice]
 
 
-async def pick(goal: str, app: str, items: list[dict], passed: list[dict] = ()) -> tuple[dict | None, float, str]:
-    """Sarvam Prism, two questions at once.
-
-    `passed` holds buttons that scrolled by and aren't on screen now. Returns the button or control to use (None if nothing here helps), how sure it is, and
-    whether this screen is a general "menu", the "right" page or the "wrong" one.
-    """
-    options, targets, named = {}, {}, set()
-    for item in [*items, *passed]:
-        label = item["label"]
-        if (label, item["type"]) in named:
-            continue  # the same app is often listed twice, which would split the vote
-        if item["type"] == "slider":
-            key = f"use_{item['id']}"
-            options[key] = f"Adjusting '{label}' on this screen directly does what they want"
-        elif item["clickable"] and label.strip().lower() not in SKIP:
-            key = f"press_{item['id']}"
-            options[key] = f"Pressing '{label}' is the usual next step towards the goal"
-        else:
-            continue
-        targets[key] = item
-        named.add((label, item["type"]))
-    options["none"] = "None of the buttons on this screen lead to the goal"
-
-    r = await client().decisions.create(
-        model="sarvam-prism",
-        state={"goal": goal, "open_screen": app, "on_screen": [f"{i['type'] or 'item'}: {i['label']}" for i in items],
-               **({"further_along_this_list": [i["label"] for i in passed]} if passed else {})},
-        questions={
-            "next": {"type": "choice", "criteria": options, "instructions":
-                     "Someone is finding their way around an Android phone. What should they do next to reach the goal?"},
-            "place": {"type": "choice", "instructions": "What kind of screen is open?", "criteria": {
-                "menu": "A general menu that leads to many different things, such as the home screen or the main Settings list",
-                "right": "A specific page about the same topic as the goal",
-                "wrong": "A specific page about a different topic from the goal"}},
-        },
-    )
-    best = r.answers["next"]
-    sure, nothing = best.probabilities[best.choice], best.probabilities["none"]
-    # Several buttons can be equally right, such as a slider and its plus button. If it's clear
-    # that something here helps, the best of them will do.
-    if best.choice != "none" and nothing <= 0.2 and sure >= 0.25:
-        sure = 1 - nothing
-    return targets.get(best.choice), sure, r.answers["place"].choice
+async def think(prompt: str, question: str) -> str:
+    """The brain's model, hosted by Sarvam. If the first one is down or slow, the second takes over."""
+    for model, extra in BRAINS:
+        try:
+            r = await asyncio.wait_for(client().chat.completions_v2(
+                model=model, temperature=0.1, max_tokens=600, response_format={"type": "json_object"},
+                messages=[{"role": "system", "content": prompt}, {"role": "user", "content": question}], **extra,
+            ), timeout=8)
+            if text := r.choices[0].message.content:
+                return text
+        except Exception:
+            log.exception("%s didn't answer", model)
+    return ""
 
 
 async def write(task: str, facts: dict, language: str) -> str:

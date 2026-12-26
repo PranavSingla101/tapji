@@ -1,79 +1,235 @@
 {
- "package": "com.android.settings",
- "app": "Storage",
- "can_scroll_down": true,
- "items": [
-  {
-   "id": 1,
-   "label": "Storage",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 2,
-   "label": "Navigate up",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 3,
-   "label": "7.5 GB used",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 4,
-   "label": "16 GB total",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 5,
-   "label": "Free up space",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 6,
-   "label": "Images",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 7,
-   "label": "Videos",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 8,
-   "label": "Audio",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 9,
-   "label": "Apps",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 10,
-   "label": "Games",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 11,
-   "label": "Documents",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 12,
-   "label": "Other",
-   "type": "button",
-   "clickable": true
-  }
- ]
+"package": "com.android.settings",
+"app": "Storage",
+"home": false,
+"secret": false,
+"can_scroll_down": false,
+"can_scroll_up": false,
+"items": [
+{
+"id": 1,
+"label": "Storage",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 152
+},
+{
+"id": 2,
+"label": "Navigate up",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 67,
+"y": 85
+},
+{
+"id": 3,
+"label": "7.6 GB used",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 233,
+"y": 297
+},
+{
+"id": 4,
+"label": "16 GB total",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 684,
+"y": 318
+},
+{
+"id": 5,
+"label": "Free up space",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 509,
+"y": 430
+},
+{
+"id": 6,
+"label": "Apps",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 521
+},
+{
+"id": 7,
+"label": "Documents",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 600
+},
+{
+"id": 8,
+"label": "Images",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 678
+},
+{
+"id": 9,
+"label": "Videos",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 756
+},
+{
+"id": 10,
+"label": "Audio",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 835
+},
+{
+"id": 11,
+"label": "Games",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 910
+},
+{
+"id": 12,
+"label": "करा",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 87,
+"y": 756
+},
+{
+"id": 13,
+"label": "1.5 GB",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 888,
+"y": 513
+},
+{
+"id": 14,
+"label": "23 kB",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 899,
+"y": 591
+},
+{
+"id": 15,
+"label": "0B",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 925,
+"y": 670
+},
+{
+"id": 16,
+"label": "0B",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 925,
+"y": 747
+},
+{
+"id": 17,
+"label": "0B",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 925,
+"y": 826
+},
+{
+"id": 18,
+"label": "0B",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 923,
+"y": 904
+}
+],
+"seen_top": false,
+"seen_bottom": false,
+"missed": null,
+"passed": [],
+"happened": [],
+"phone": {
+"apps": [
+"Calendar",
+"Camera",
+"Chrome",
+"Clock",
+"Contacts",
+"Drive",
+"Files",
+"Gmail",
+"Google",
+"Maps",
+"Messages",
+"Phone",
+"Photos",
+"Play Store",
+"Safety",
+"Settings",
+"TMoble",
+"Voice Search",
+"YT Music",
+"YouTube"
+],
+"now": {
+"brightness": "78%",
+"automatic brightness": "off",
+"text size": "100% of normal",
+"dark mode": "off",
+"screen turns when tilted": "on",
+"ringer": "on",
+"ring volume": "71%",
+"video and music volume": "73%",
+"do not disturb": "off",
+"airplane mode": "off",
+"wi-fi": "on",
+"internet": "working",
+"battery": "100%",
+"free space": "80%"
+}
+}
 }

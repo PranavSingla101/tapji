@@ -1,61 +1,175 @@
 {
- "package": "com.android.settings",
- "app": "Battery",
- "can_scroll_down": true,
- "items": [
-  {
-   "id": 1,
-   "label": "Battery",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 2,
-   "label": "Navigate up",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 3,
-   "label": "100%",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 4,
-   "label": "Charged",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 5,
-   "label": "Battery usage",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 6,
-   "label": "Battery Saver",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 7,
-   "label": "Battery percentage",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 8,
-   "label": "Battery widget",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 9,
-   "label": "Remaining battery life is approximate and can change based on usage",
-   "type": "text",
-   "clickable": false
-  }
- ]
+"package": "com.android.settings",
+"app": "Battery",
+"home": false,
+"secret": false,
+"can_scroll_down": false,
+"can_scroll_up": false,
+"items": [
+{
+"id": 1,
+"label": "Battery",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 152
+},
+{
+"id": 2,
+"label": "Navigate up",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 67,
+"y": 85
+},
+{
+"id": 3,
+"label": "100%",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 200,
+"y": 297
+},
+{
+"id": 4,
+"label": "Charged",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 509,
+"y": 382
+},
+{
+"id": 5,
+"label": "Battery usage",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 454
+},
+{
+"id": 6,
+"label": "Battery Saver",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 540
+},
+{
+"id": 7,
+"label": "Battery percentage",
+"type": "switch",
+"clickable": true,
+"checked": false,
+"visible": true,
+"x": 500,
+"y": 625
+},
+{
+"id": 8,
+"label": "Battery widget",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 711
+},
+{
+"id": 9,
+"label": "Remaining battery life is approximate and can change based on usage",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 509,
+"y": 835
+},
+{
+"id": 10,
+"label": "View usage since last full charge",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 306,
+"y": 470
+},
+{
+"id": 11,
+"label": "Off",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 81,
+"y": 554
+},
+{
+"id": 12,
+"label": "Add to home screen to see battery levels for your devices",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 492,
+"y": 727
+}
+],
+"seen_top": false,
+"seen_bottom": false,
+"missed": null,
+"passed": [],
+"happened": [],
+"phone": {
+"apps": [
+"Calendar",
+"Camera",
+"Chrome",
+"Clock",
+"Contacts",
+"Drive",
+"Files",
+"Gmail",
+"Google",
+"Maps",
+"Messages",
+"Phone",
+"Photos",
+"Play Store",
+"Safety",
+"Settings",
+"TMoble",
+"Voice Search",
+"YT Music",
+"YouTube"
+],
+"now": {
+"brightness": "78%",
+"automatic brightness": "off",
+"text size": "100% of normal",
+"dark mode": "off",
+"screen turns when tilted": "on",
+"ringer": "on",
+"ring volume": "71%",
+"video and music volume": "73%",
+"do not disturb": "off",
+"airplane mode": "off",
+"wi-fi": "on",
+"internet": "working",
+"battery": "100%",
+"free space": "80%"
+}
+}
 }

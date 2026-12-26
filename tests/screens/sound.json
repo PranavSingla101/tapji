@@ -1,97 +1,225 @@
 {
- "package": "com.android.settings",
- "app": "Sound & vibration",
- "can_scroll_down": true,
- "items": [
-  {
-   "id": 1,
-   "label": "Sound & vibration",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 2,
-   "label": "Navigate up",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 3,
-   "label": "Media volume",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 4,
-   "label": "Media volume",
-   "type": "slider",
-   "clickable": false
-  },
-  {
-   "id": 5,
-   "label": "Audio will play on",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 6,
-   "label": "Call volume",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 7,
-   "label": "Call volume",
-   "type": "slider",
-   "clickable": false
-  },
-  {
-   "id": 8,
-   "label": "Ring volume",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 9,
-   "label": "Ring volume",
-   "type": "slider",
-   "clickable": false
-  },
-  {
-   "id": 10,
-   "label": "Notification volume",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 11,
-   "label": "Notification volume",
-   "type": "slider",
-   "clickable": false
-  },
-  {
-   "id": 12,
-   "label": "Alarm volume",
-   "type": "text",
-   "clickable": false
-  },
-  {
-   "id": 13,
-   "label": "Alarm volume",
-   "type": "slider",
-   "clickable": false
-  },
-  {
-   "id": 14,
-   "label": "Do Not Disturb",
-   "type": "button",
-   "clickable": true
-  },
-  {
-   "id": 15,
-   "label": "Phone ringtone",
-   "type": "button",
-   "clickable": true
-  }
- ]
+"package": "com.android.settings",
+"app": "Sound & vibration",
+"home": false,
+"secret": false,
+"can_scroll_down": false,
+"can_scroll_up": false,
+"items": [
+{
+"id": 1,
+"label": "Sound & vibration",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 152
+},
+{
+"id": 2,
+"label": "Navigate up",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 67,
+"y": 85
+},
+{
+"id": 3,
+"label": "Media volume",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 567,
+"y": 282
+},
+{
+"id": 4,
+"label": "Media volume",
+"type": "slider",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 567,
+"y": 324
+},
+{
+"id": 5,
+"label": "Audio will play on",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 393
+},
+{
+"id": 6,
+"label": "Call volume",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 567,
+"y": 468
+},
+{
+"id": 7,
+"label": "Call volume",
+"type": "slider",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 567,
+"y": 509
+},
+{
+"id": 8,
+"label": "Ring volume",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 567,
+"y": 567
+},
+{
+"id": 9,
+"label": "Ring volume",
+"type": "slider",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 567,
+"y": 609
+},
+{
+"id": 10,
+"label": "Notification volume",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 567,
+"y": 667
+},
+{
+"id": 11,
+"label": "Notification volume",
+"type": "slider",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 567,
+"y": 708
+},
+{
+"id": 12,
+"label": "Alarm volume",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 567,
+"y": 767
+},
+{
+"id": 13,
+"label": "Alarm volume",
+"type": "slider",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 567,
+"y": 808
+},
+{
+"id": 14,
+"label": "Do Not Disturb",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 877
+},
+{
+"id": 15,
+"label": "Phone ringtone",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 933
+},
+{
+"id": 16,
+"label": "This device",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 143,
+"y": 407
+},
+{
+"id": 17,
+"label": "Off",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 81,
+"y": 892
+}
+],
+"seen_top": false,
+"seen_bottom": false,
+"missed": null,
+"passed": [],
+"happened": [],
+"phone": {
+"apps": [
+"Calendar",
+"Camera",
+"Chrome",
+"Clock",
+"Contacts",
+"Drive",
+"Files",
+"Gmail",
+"Google",
+"Maps",
+"Messages",
+"Phone",
+"Photos",
+"Play Store",
+"Safety",
+"Settings",
+"TMoble",
+"Voice Search",
+"YT Music",
+"YouTube"
+],
+"now": {
+"brightness": "78%",
+"automatic brightness": "off",
+"text size": "100% of normal",
+"dark mode": "off",
+"screen turns when tilted": "on",
+"ringer": "on",
+"ring volume": "71%",
+"video and music volume": "73%",
+"do not disturb": "off",
+"airplane mode": "off",
+"wi-fi": "on",
+"internet": "working",
+"battery": "100%",
+"free space": "80%"
+}
+}
 }

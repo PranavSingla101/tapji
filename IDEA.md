@@ -8,6 +8,8 @@ How it looks: [screens.html](screens.html). How it's being built: [BUILD-PLAN.md
 
 **How to read this:** anything marked *(proposed)* is a suggestion that hasn't been agreed yet. Everything else is either decided or already built into the server. [What we know so far](#what-we-know-so-far) says what actually works today.
 
+> **Partly out of date.** The way TapJi thinks changed on 26 December. What it does for parents is the same, but the parts about models and test results describe the [first design](docs/archive/first-design.md).
+
 ## The problem
 
 Most families have one person who fixes everyone's phone. Parents call them and say "the screen is too bright" or "is this message real?" That person has to guess what's on a screen they can't see, and say where to press from memory.

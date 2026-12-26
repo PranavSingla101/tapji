@@ -1,0 +1,185 @@
+{
+"package": "com.google.android.apps.messaging",
+"app": "Messages",
+"home": false,
+"secret": false,
+"can_scroll_down": false,
+"can_scroll_up": false,
+"items": [
+{
+"id": 1,
+"label": "Sab theek hai",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 520
+},
+{
+"id": 2,
+"label": "Sab theek hai",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 436
+},
+{
+"id": 3,
+"label": "Texting with Rahul (SMS/MMS)",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 351
+},
+{
+"id": 4,
+"label": "Show more options",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 69,
+"y": 597
+},
+{
+"id": 5,
+"label": "Show attach emoji and stickers screen",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 795,
+"y": 597
+},
+{
+"id": 6,
+"label": "SMS",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 912,
+"y": 597
+},
+{
+"id": 7,
+"label": "Back",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 69,
+"y": 90
+},
+{
+"id": 8,
+"label": "Rahul",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 422,
+"y": 90
+},
+{
+"id": 9,
+"label": "Call",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 815,
+"y": 90
+},
+{
+"id": 10,
+"label": "More",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 932,
+"y": 90
+},
+{
+"id": 11,
+"label": "Yesterday• 1:26 PM",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 297
+},
+{
+"id": 12,
+"label": "11:02 AM",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 499,
+"y": 414
+},
+{
+"id": 13,
+"label": "11:03 AM• SMS",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 841,
+"y": 543
+}
+],
+"seen_top": false,
+"seen_bottom": false,
+"missed": null,
+"passed": [],
+"happened": [],
+"phone": {
+"apps": [
+"Calendar",
+"Camera",
+"Chrome",
+"Clock",
+"Contacts",
+"Drive",
+"Files",
+"Gmail",
+"Google",
+"Maps",
+"Messages",
+"Phone",
+"Photos",
+"Play Store",
+"Safety",
+"Settings",
+"TMoble",
+"Voice Search",
+"YT Music",
+"YouTube"
+],
+"now": {
+"brightness": "78%",
+"automatic brightness": "off",
+"text size": "100% of normal",
+"dark mode": "off",
+"screen turns when tilted": "on",
+"ringer": "on",
+"ring volume": "71%",
+"video and music volume": "73%",
+"do not disturb": "off",
+"airplane mode": "off",
+"wi-fi": "on",
+"internet": "working",
+"battery": "100%",
+"free space": "80%"
+}
+}
+}

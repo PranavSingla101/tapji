@@ -43,9 +43,9 @@ On a virtual Pixel 8 with Android 15, a test script plays the parent: it asks in
 | Task | Result |
 |---|---|
 | Send someone a message | 3 of 3 |
-| Change the brightness | 3 of 3, including one wrong press (first design) |
+| Change the brightness | 3 of 3, including one wrong press |
 | Make the text bigger | 3 of 3, including one wrong press (first design) |
-| Call someone | 3 of 3 (first design) |
+| Call someone | 3 of 3 |
 | Find the app that sends money | Built, not tried with a payment app installed |
 | Check whether a message looks like a scam | 3 of 3 (first design). In a separate test of 20 made-up messages, it flagged all 10 scams and none of the normal ones |
 | Send a photo on WhatsApp | Not started |

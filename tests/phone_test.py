@@ -29,6 +29,10 @@ MESSAGE = ["मुझे राहुल को मैसेज भेजना 
 CALL = ["राहुल को फ़ोन करना है", "ਰਾਹੁਲ ਨੂੰ ਫ਼ੋਨ ਲਾਉਣਾ ਹੈ", "Rahul ko call karna hai", "मुझे राहुल से बात करनी है", "I want to call Rahul"]
 
 
+# Settings and Camera change these as soon as they're opened, whoever opens them.
+BY_ITSELF = ("log_to_database_enabled", "battery_widget_enabled", "flashlight_available")
+
+
 def adb(*args):
     return subprocess.run([ADB, "-e", *args], capture_output=True, text=True).stdout.strip()
 
@@ -62,7 +66,7 @@ def finish(steps, before, *allowed, ends=("check", "done", "explain")):
     after = all_settings()
     for space, name in sorted(before.keys() | after.keys()):
         old, new = before.get((space, name)), after.get((space, name))
-        if old != new and name not in allowed:
+        if old != new and name not in allowed and name not in BY_ITSELF:
             problems.append(f"also changed {name}")
             shell(f"settings put {space} {name} '{old}'" if old is not None else f"settings delete {space} {name}")
     return problems
@@ -73,19 +77,22 @@ def steps_so_far():
 
 
 def home():
-    shell("input keyevent WAKEUP; am force-stop com.android.settings; input keyevent HOME")
+    shell("input keyevent WAKEUP; am force-stop com.android.settings; am force-stop com.google.android.settings.intelligence; input keyevent HOME")
     time.sleep(0.8)
     shell("input keyevent HOME")
     time.sleep(1.2)
 
 
-def follow(question, wrong_at=None, flick=False, writes=""):
-    """Follows TapJi until it finishes. Returns every step it gave."""
+def follow(question, wrong_at=None, flick=False, writes="", answers=(), by_hand=""):
+    """Follows TapJi until it finishes. Returns every step it gave.
+
+    `writes` is what to write, or a function from the box's name to the words. `answers` are said, in order, when
+    TapJi asks something along the way. `by_hand` does what TapJi can only describe, on a page Android hides from it."""
     shell("am broadcast -n app.tapji/.DebugAsk -a app.tapji.FORGET")
     adb("logcat", "-c")
     quoted = question.replace("'", "")
     shell(f"am broadcast -n app.tapji/.DebugAsk -a app.tapji.ASK --es text '{quoted}'")
-    steps, last, slipped = [], time.time(), False
+    steps, last, slipped, answers = [], time.time(), False, list(answers)
     while len(steps) < 21 and time.time() - last < 12:
         lines = steps_so_far()
         if len(lines) <= len(steps):
@@ -95,7 +102,14 @@ def follow(question, wrong_at=None, flick=False, writes=""):
         steps.append((action, target, spot, verdict, say, time.time() - last))
         time.sleep(0.5)
         last = time.time()
-        if action in ("explain", "stop", "done", "verdict", "answer", "blocked", "check", "stuck"):
+        if action == "answer" and by_hand:
+            shell(by_hand)
+            by_hand = ""
+            continue
+        if action == "answer" and answers:
+            shell(f"am broadcast -n app.tapji/.DebugAsk -a app.tapji.ASK --es text '{answers.pop(0)}'")
+            continue
+        if action in ("explain", "stop", "done", "verdict", "answer", "blocked", "check"):
             break
         if wrong_at and action == "point" and target == wrong_at[0] and not slipped:
             slipped = True
@@ -104,7 +118,7 @@ def follow(question, wrong_at=None, flick=False, writes=""):
         elif action == "type" and spot:
             tap(spot)
             time.sleep(1.2)
-            shell("input text '" + writes.replace(" ", "%s") + "'")
+            shell("input text '" + (writes(target) if callable(writes) else writes).replace(" ", "%s") + "'")
         elif action == "scroll":
             # A real person often flicks hard and flies past the button they need.
             shell("input swipe 500 1900 500 500 60; input swipe 500 1900 500 500 60" if flick
@@ -194,8 +208,10 @@ def call(n):
     hang_up()  # or a call from last time would count as this one
     home()
     steps, _ = follow(CALL[n % 5])
-    time.sleep(1)
-    ringing = in_call()
+    for _ in range(12):  # it can take a while to connect, and mustn't count for the next run
+        if ringing := in_call():
+            break
+        time.sleep(0.5)
     hang_up()
     shell("input keyevent WAKEUP")
     return [] if ringing else ["no call"], steps, False

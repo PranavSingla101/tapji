@@ -29,7 +29,7 @@ TRIES = 3  # chances the brain gets to suggest something usable
 MAX_SESSIONS = 200
 MAX_AUDIO = 3_000_000
 DRIFTS = {"battery", "free space", "internet"}  # facts that change without anyone touching them
-CLOCK = re.compile(r"\d{1,2}:\d{2}")
+CLOCK = re.compile(r"\d{1,2}(:\d{2})+")
 
 VERDICTS = {
     "likely_scam": "Shows clear signs of a scam: threats, urgency, prizes, strange links or "
@@ -82,6 +82,7 @@ class Screen(BaseModel):
     items: list[Item] = []
     passed: list[Passed] = []
     secret: bool = False  # there's a password box, which the phone never reads
+    hidden: bool = False  # Android keeps this page private, so only its name is known
     happened: list[str] = []  # what they did since the last step
     phone: Phone = Phone()
 
@@ -105,7 +106,8 @@ class Session:
     setting: str = ""  # the setting this task is about, such as "text size"
     last: tuple | None = None  # the last step, and the screen it was given on
     tried: Counter = field(default_factory=Counter)  # steps that led back to the same screen
-    stuck: int = 0
+    seen: set = field(default_factory=set)  # screens this task has already been on
+    restarted: bool = False  # it has already started this task again from the home screen
     at_start: dict[str, str] = field(default_factory=dict)  # how the phone was set when they asked
 
 
@@ -167,7 +169,7 @@ def debug(*words) -> None:
 
 def start(s: Session, goal: str, screen: Screen) -> None:
     s.goal, s.history, s.left, s.tried, s.at_start = goal, [], "", Counter(), screen.phone.now
-    s.setting, s.last = "", None
+    s.setting, s.last, s.restarted, s.seen = "", None, False, set()
 
 
 def looks_like(items: list[dict]) -> frozenset:
@@ -210,7 +212,9 @@ def catch_up(s: Session, screen: Screen, items: list[dict], said: str = "") -> d
     elif came or went:
         last["then"] = {"appeared": [label for _, label in came[:8]], "went_away": [label for _, label in went[:8]]}
     else:
-        last["then"] = "only a setting changed" if changed else "nothing changed"
+        # Some buttons do their job without showing it, so a press isn't called a failure.
+        quiet = "nothing on the page changed, but the press may still have worked" if kind == "point" and did else "nothing changed"
+        last["then"] = "only a setting changed" if changed else quiet
     if changed:
         last["settings_changed"] = changed
     elif s.last and not waiting:
@@ -236,6 +240,7 @@ def what_is_known(s: Session, screen: Screen, items: list[dict], said: str) -> d
         "left_to_do_before": s.left or None if s.active else None,
         "screen_name": "Phone home screen" if screen.home else screen.app or screen.package,
         "password_box_here": screen.secret,
+        **({"page_hidden": True} if screen.hidden else {}),
         "list": {
             "can_slide_down": screen.can_scroll_down, "can_slide_up": screen.can_scroll_up, "whole_list_seen": seen_all,
             "above": [p.label for p in screen.passed if p.where == "above"],
@@ -266,26 +271,35 @@ async def guide(s: Session, screen: Screen, said: str = "") -> dict:
         s.active = False
         return await reply(s, "stop", await say_line(s, "lost"))
 
-    problem = ""
+    problems = []
+    # Back on a screen they've been on before means it isn't getting anywhere, so think harder.
+    lost = not said and looks_like(items) in s.seen
     for _ in range(TRIES):
-        idea = await brain.think(what_is_known(s, screen, items, said), s.language, problem)
+        try:
+            idea = await brain.think(what_is_known(s, screen, items, said), s.language, problems, harder=lost)
+        except sarvam.Down:
+            s.active = False
+            return await reply(s, "stop", await say_line(s, "trouble"))
         debug("IDEA", idea)
+        if idea and idea["action"] == "answer" and not said and not screen.hidden and not problems:
+            problems.append("nobody asked anything. If the next thing to press is on this screen, point to it. If it really isn't, answer again.")
+            continue
         if idea is None:
-            problem = "it wasn't readable JSON with one of the listed actions."
+            problems.append("it wasn't readable JSON with one of the listed actions.")
             continue
         try:
             return await carry_out(s, screen, items, said, idea)
         except checks.Refused as refused:
-            problem = str(refused)
-            debug("REFUSED", problem)
-    # Out of ideas. Ask them once what they see, and stop if that doesn't help either.
+            problems.append(str(refused))
+            debug("REFUSED", refused)
+    # Out of ideas here, so start again from the home screen, once. What failed is remembered, so it goes another way.
     if said and not s.active:
         start(s, said, screen)
-    s.stuck += 1
-    s.active = s.stuck < 2
-    if s.active:
-        return await reply(s, "stuck", await say_line(s, "stuck"))
-    s.stuck = 0
+    if not screen.home and not s.restarted:
+        s.restarted = s.active = True
+        s.history.append({"on": screen.app, "told": "home", "why": "nothing here worked, so find another way"})
+        return await reply(s, "home", await say_line(s, "restart"))
+    s.active = False
     return await reply(s, "stop", await say_line(s, "lost"))
 
 
@@ -303,7 +317,6 @@ async def carry_out(s: Session, screen: Screen, items: list[dict], said: str, id
         raise checks.Refused(f"\"{target['label']}\" could do something they didn't ask for.")
 
     # It holds up, so remember it.
-    s.stuck = 0
     about = s.setting
     if fresh:
         start(s, f"{said} ({idea['new_goal']})" if idea["new_goal"] else said, screen)
@@ -312,6 +325,7 @@ async def carry_out(s: Session, screen: Screen, items: list[dict], said: str, id
         s.setting = about
     if idea["setting"] in screen.phone.now and (fresh or not s.setting):
         s.setting = idea["setting"]
+    s.seen.add(looks_like(items))
     if action == "check_message":
         s.active = False
         return await check_message(s, items)

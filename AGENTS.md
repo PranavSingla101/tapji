@@ -36,5 +36,6 @@ The first needs no key. If Gradle can't find Java, set `JAVA_HOME` to the one in
 
 - Keep it small. Prefer deleting code to adding it, and don't add a library without asking.
 - Write comments, docs and spoken lines in plain, short sentences. Spoken steps stay under 12 words.
+- Never change the prompt or the code to make one task in `tests/new_tasks.py` pass. Fix the general fault it shows, then rerun **everything**: a fix for one page has broken messages before.
 - Say what was really tested, and how. Don't claim more.
 - Ask before committing, pushing or posting anything.

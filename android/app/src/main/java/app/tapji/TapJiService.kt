@@ -70,6 +70,16 @@ class TapJiService : AccessibilityService() {
     private var typing = false
     private var lastSaid = ""
 
+    /** Which app each window belongs to, for pages Android doesn't show TapJi, and how often in a row it saw nothing. */
+    private val owners = object : LinkedHashMap<Int, String>() {
+        override fun removeEldestEntry(eldest: Map.Entry<Int, String>) = size > 50
+    }
+    private var blind = 0
+
+    /** The last button they pressed, and the last app TapJi could read. */
+    private var lastPress = ""
+    private var lastApp = ""
+
     override fun onServiceConnected() {
         windowManager = getSystemService(WindowManager::class.java)
         val home = packageManager.resolveActivity(
@@ -226,7 +236,7 @@ class TapJiService : AccessibilityService() {
     private fun act(reply: Reply, asked: Screen, tries: Int = 0) {
         reply.language?.let { language = it }
         val now = readScreen() ?: return lookAgain(tries, { stopGuiding() }) { act(reply, asked, tries + 1) }
-        val goesOn = reply.action in setOf("point", "type", "back", "home", "scroll", "scroll_up", "stuck") && !reply.final
+        val goesOn = reply.action in setOf("point", "type", "back", "home", "scroll", "scroll_up") && !reply.final
         val same = now.signature == asked.signature
         val meant = asked.byId(reply.targetId)
         val item = when {
@@ -237,14 +247,14 @@ class TapJiService : AccessibilityService() {
 
         // They moved on while TapJi was thinking, so look again instead of pointing at an old screen.
         val stillThere = item != null && now.follows(asked)
-        if (goesOn && !same && !stillThere) {
+        if (goesOn && !same && !stillThere && !(item == null && reply.target == null && now.barelyMoved(asked))) {
             guiding = true
             return send(now) { server.next(it) }
         }
 
         seen = now.signature
         typing = reply.action == "type"
-        if (reply.action != "answer") pointingAt = null
+        if (reply.action != "answer" || pointingOn?.let(now::follows) != true) pointingAt = null
         when (reply.action) {
             "point", "explain", "type" -> {
                 val hand = if (item?.type == "slider") Pointer.Hand.SLIDE else Pointer.Hand.POINT
@@ -301,6 +311,7 @@ class TapJiService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         if (!::button.isInitialized || event.packageName == packageName && event.className != MainActivity::class.java.name) return
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) event.packageName?.let { owners[event.windowId] = it.toString() }
         if (event.eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) hideInBlockedApps()
         if (guiding) note(event)
         if (!guiding || busy) return
@@ -318,6 +329,7 @@ class TapJiService : AccessibilityService() {
             AccessibilityEvent.TYPE_VIEW_CLICKED -> {
                 if (inBlockedApp()) return
                 val name = event.text.joinToString(" ").ifBlank { event.contentDescription?.toString().orEmpty() }.trim().take(60)
+                lastPress = name
                 "pressed " + ScreenReader.hideCodes(name).ifBlank { "something without a name" }
             }
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> TYPED
@@ -326,7 +338,8 @@ class TapJiService : AccessibilityService() {
         if (happened.lastOrNull() != what && happened.size < 12) happened += what
         // If a press changes nothing on screen, think again. The server works out whether a setting changed.
         if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED && !busy && !typing) {
-            if (what == "pressed ${pointingAt?.label}") pointingAt = null
+            // A row is often reported with more words than its label, such as "Internet AndroidWifi".
+            if (pointingAt?.let { what.startsWith("pressed ${it.label}") } == true) pointingAt = null
             main.removeCallbacks(nothingChanged)
             main.postDelayed(nothingChanged, NOTHING_MS)
         }
@@ -334,7 +347,7 @@ class TapJiService : AccessibilityService() {
 
     private val nothingChanged: Runnable = Runnable {
         if (!guiding || busy || typing) return@Runnable
-        val now = readScreen() ?: return@Runnable
+        val now = readScreen() ?: return@Runnable again() // a page Android hides sends no word that it opened
         if (now.signature != seen) return@Runnable
         send(now) { server.next(it) }
     }
@@ -451,17 +464,36 @@ class TapJiService : AccessibilityService() {
         return usable.firstOrNull { it.isFocused } ?: usable.maxByOrNull { it.layer }
     }
 
-    private fun activeRoot(): AccessibilityNodeInfo? = activeWindow()?.root
-
     /** Null in bank and payment apps, and when there's nothing to read. */
     private fun readScreen(): Screen? {
         val window = activeWindow() ?: return null
-        val root = window.root ?: return null
-        if (ScreenReader.isBlocked(root.packageName?.toString().orEmpty())) return null
-        return reader.read(root, window.title?.toString())
+        val root = window.root ?: return hiddenPage(window)
+        blind = 0
+        lastApp = root.packageName?.toString().orEmpty()
+        if (ScreenReader.isBlocked(lastApp)) return null
+        val metrics = windowManager.currentWindowMetrics
+        val bars = metrics.windowInsets.getInsets(WindowInsets.Type.navigationBars())
+        val open = metrics.bounds.run { Rect(left + bars.left, top, right - bars.right, bottom - bars.bottom) }
+        return reader.read(root, window.title?.toString(), open)
     }
 
-    private fun inBlockedApp() = ScreenReader.isBlocked(activeRoot()?.packageName?.toString().orEmpty())
+    /**
+     * Android keeps some pages, such as Wi-Fi, from apps like this one. TapJi doesn't try to get round that, by
+     * taking a picture for example. It only says which page it is, so the brain can explain it in words. Null at
+     * first, because every page is empty for a moment, and always null if the app isn't known: it could be a bank.
+     * A page named after the button they just pressed belongs to the app that button was in.
+     */
+    private fun hiddenPage(window: AccessibilityWindowInfo): Screen? {
+        val title = window.title?.toString().orEmpty()
+        val owner = owners[window.id] ?: lastApp.takeIf { title.isNotBlank() && title in lastPress }
+        if (owner == null || ScreenReader.isBlocked(owner) || title.isBlank() || ++blind < 4) return null
+        return Screen(owner, title, home = false, canScrollDown = false, canScrollUp = false, list = false, secret = true, items = emptyList(), hidden = true)
+    }
+
+    private fun inBlockedApp(): Boolean {
+        val window = activeWindow() ?: return false
+        return ScreenReader.isBlocked((window.root?.packageName ?: owners[window.id])?.toString().orEmpty())
+    }
 
     private fun hideInBlockedApps() {
         val hide = inBlockedApp()

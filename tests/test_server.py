@@ -27,9 +27,12 @@ def idea(action, number=None, name=None, say="", **more):
 @pytest.fixture
 def models(monkeypatch):
     """`ideas` is what the brain says, in order. The rest records what each model was sent."""
-    m = {"ideas": [], "facts": [], "problems": [], "seen": [], "decide": ("yes", 0.9), "heard": ("", None, 0.0)}
+    m = {"ideas": [], "facts": [], "problems": [], "seen": [], "decide": ("yes", 0.9), "heard": ("", None, 0.0), "harder": [], "down": False}
 
-    async def think(prompt, question):
+    async def think(prompt, question, harder=False):
+        m["harder"].append(harder)
+        if m["down"]:
+            raise sarvam.Down
         facts, _, problem = question.partition("\n\nYour last suggestion")
         m["facts"].append(json.loads(facts))
         m["problems"].append(problem)
@@ -212,6 +215,13 @@ def test_a_setting_that_changed_is_never_called_nothing(models):
     assert step["then"] == "only a setting changed" and "115%" in step["settings_changed"]["text size"]
 
 
+def test_a_press_that_shows_nothing_may_still_have_worked(models):
+    models["ideas"] = [idea("point", 1, "Copy", "Press Copy."), idea("done", say="Copied.")]
+    ask(screen("Copy"), "copy this")
+    assert go_next(screen("Copy", happened=["pressed Copy"]))["say"] == "Is it sorted now?"
+    assert "may still have worked" in models["facts"][-1]["what_happened"][0]["then"]
+
+
 def test_the_battery_going_down_is_not_a_change(models):
     models["ideas"] = [idea("point", 1, "Display", "Press Display."), idea("back", say="Go back.")]
     ask(screen("Display", phone={"now": {"battery": "80%"}}))
@@ -266,15 +276,61 @@ def test_three_pages_with_a_next_button_are_fine(models):
     assert [go_next(screen("Next", page))["action"] for page in ("Your name", "Your photo", "All set")] == ["point"] * 3
 
 
-def test_stops_repeating_a_step_that_failed_twice_and_asks(models):
+def test_when_stuck_it_starts_again_another_way_before_giving_up(models):
     press = idea("point", 1, "Next", "Press Next.")
-    models["ideas"] = [press, press, press, press, press]
+    models["ideas"] = [press] * 5 + [idea("point", 1, "Clock", "Press Clock.")]
     where = screen("Next", "Welcome", happened=["pressed Next"])
     ask(screen("Next", "Welcome"))
     assert go_next(where)["action"] == "point"
     r = go_next(where)
-    assert r["action"] == "stuck" and "What do you see" in r["say"] and tapji.sessions["a"].active
-    assert go_next(where)["action"] == "stop"
+    assert (r["action"], r["say"]) == ("home", "Let's try another way. Press the home button.")
+    assert go_next(screen("Clock", home=True))["target"]["label"] == "Clock"
+    assert "another way" in models["facts"][-1]["what_happened"][-1]["why"]
+    r = go_next(where)  # stuck a second time
+    assert r["action"] == "stop" and "Ask someone at home" in r["say"]
+
+
+def test_thinks_harder_only_after_an_idea_is_refused(models):
+    models["ideas"] = [idea("point", 9, "Nothing"), idea("point", 1, "Display", "Press Display.")]
+    ask(screen("Display"))
+    assert models["harder"] == [False, True]
+
+
+def test_thinks_harder_when_it_is_back_where_it_was(models):
+    models["ideas"] = [idea("point", 1, "5", "Press 5."), idea("point", 2, "Erase", "Press Erase."), idea("point", 1, "5", "Press 5.")]
+    ask(screen("5", "Erase", "0 minutes"))
+    go_next(screen("5", "Erase", "5 seconds"))
+    go_next(screen("5", "Erase", "0 minutes"))
+    assert models["harder"] == [False, False, True]
+
+
+def test_a_slow_thinker_falls_back_to_the_quick_answer(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace as N
+    asked = []
+
+    async def answer(**k):
+        asked.append(k.get("reasoning_effort"))
+        if k.get("reasoning_effort") == "low":
+            raise TimeoutError
+        return N(choices=[N(message=N(content="quick"))])
+
+    monkeypatch.setattr(sarvam, "client", lambda: N(chat=N(completions_v2=answer)))
+    assert asyncio.run(sarvam.think("", "", harder=True)) == "quick" and asked == ["low", "none"]
+
+
+def test_says_so_when_the_models_are_down(models):
+    models["down"] = True
+    r = ask(screen("Display"))
+    assert r["action"] == "stop" and "ask again in a little while" in r["say"] and len(models["harder"]) == 1
+
+
+def test_a_page_android_hides_is_explained_in_words(models):
+    models["ideas"] = [idea("point", 1, "Wi-Fi"), idea("answer", say="Press the switch beside Wi-Fi, then go back.")]
+    where = {"package": "com.android.settings", "app": "Internet", "hidden": True}
+    assert ask(where, "turn off wifi")["action"] == "answer"
+    assert models["facts"][0]["page_hidden"] is True and "page_hidden" not in tapji.what_is_known(
+        tapji.Session(), tapji.Screen(package="x"), [], "")
 
 
 def test_two_buttons_with_one_name_are_different_steps(models):
@@ -309,7 +365,7 @@ def test_asking_why_is_not_a_failed_step(models):
 def test_never_points_at_something_that_is_not_there(models):
     models["ideas"] = [idea("point", 9, "Display")] * 3
     r = ask(screen("Battery"))
-    assert r["target"] is None and r["action"] == "stuck"
+    assert r["target"] is None and r["action"] == "home"
     assert "Display" in models["problems"][1]
 
 
@@ -374,6 +430,14 @@ def test_asks_prism_before_anything_risky(models):
     models["ideas"] = [idea("point", 1, "Delete all photos", "Press it."), idea("answer", say="Do you want to delete photos?")]
     assert ask(screen("Delete all photos"), "my phone is full")["action"] == "answer"
     assert models["seen"][0]["button"] == "Delete all photos"
+
+
+def test_points_rather_than_talks_when_nobody_asked(models):
+    talk = idea("answer", say="Press the green button.")
+    models["ideas"] = [idea("point", 1, "Rahul", "Press Rahul."), talk, idea("point", 1, "SMS", "Press SMS."), talk, talk]
+    ask(screen("Rahul"))
+    assert go_next(screen("SMS"))["target"]["label"] == "SMS"
+    assert go_next(screen("Please wait"))["action"] == "answer"  # it can still talk if there's nothing to press
 
 
 def test_unreadable_ideas_get_another_try(models):

@@ -158,9 +158,9 @@ async def main(part):
     sarvam.speak = silent
     used, whole = Counter(), sarvam.think
 
-    async def counted(*args):
+    async def counted(*args, **more):
         used["asked"] += 1
-        return await whole(*args)
+        return await whole(*args, **more)
 
     sarvam.think = counted
     cases = [(c[0], c[1], one(c[0], c[1], c[2]), c[3]) for c in STEPS] if part == "steps" else [

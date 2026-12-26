@@ -28,7 +28,7 @@ Most families have one person who answers these questions, usually over the phon
 **Want to know why?** Ask, and it explains that step.
 **Scrolled past it?** It remembers what went by, and tells you which way to slide.
 **Sorted?** Say "it's done" or "thank you", and it stops. It asks rather than claiming a job is done, unless it saw proof, such as a message being sent.
-**Stuck?** It asks what you can see before giving up.
+**Stuck?** It thinks for longer, then tries another way from the home screen. If that fails too, it says so, and suggests asking someone at home.
 
 There's a clickable sketch in [screens.html](screens.html). Download it and open it in a browser.
 
@@ -36,20 +36,26 @@ There's a clickable sketch in [screens.html](screens.html). Download it and open
 
 | Part | Status |
 |---|---|
-| Server | Works. On screens saved from the emulator, it chose the right next step in 33 of 33 cases and followed a conversation in 27 of 28. Not repeated since the latest change |
+| Server | Works. On screens saved from the emulator, it chose the right next step in 33 of 33 cases and followed a conversation in 28 of 28 |
 | Android app | First version works: floating button, pointing finger, voice |
 
 On a virtual Pixel 8 with Android 15, a test script plays the parent: it asks in different words, presses only what TapJi points at, sometimes presses the wrong thing, and checks that the phone really changed. For brightness and text size, it also checks that nothing else changed and that TapJi stopped. Those questions are typed, not spoken. One person has also spoken to it in Hindi, and it understood every word.
 
 | Task | Result |
 |---|---|
-| Send someone a message | 3 of 3, not repeated since TapJi started asking "is it sorted?" |
+| Send someone a message | 3 of 3 |
 | Change the brightness | 3 of 3, including one wrong press |
 | Make the text bigger | 3 of 3, including one wrong press |
-| Call someone | 3 of 3, not repeated since the same change |
+| Call someone | 3 of 3 |
 | Find the app that sends money | Built, not tried with a payment app installed |
-| Check whether a message looks like a scam | 3 of 3, always the same message, not repeated since the same change. In a separate test of 20 made-up messages, it flagged all 10 scams and none of the normal ones |
+| Check whether a message looks like a scam | 3 of 3, always the same message. In a separate test of 20 made-up messages, it flagged all 10 scams and none of the normal ones |
 | Send a photo on WhatsApp | Not started |
+
+**Tasks it was never built for.** We wrote 15 of these to see how it copes with surprises, such as setting an alarm, saving a contact or turning off the location. The first ten showed general faults, like a ticking timer that kept it from speaking. After fixing those, it got 4 of 5 fresh ones right first time, and the fifth after one more fix. Known gaps:
+
+- Setting a timer works only some of the time. It has set 5 seconds instead of 5 minutes.
+- Android hides some pages from apps like this one, such as Wi-Fi. There TapJi can only explain in words.
+- One of the 15, stopping the screen from turning, can't be done on the virtual phone, so it isn't counted either way.
 
 ## Built on Sarvam
 
@@ -153,7 +159,7 @@ To speak to the emulator, open its Extended controls, choose Microphone, and tur
 adb shell "am broadcast -n app.tapji/.DebugAsk -a app.tapji.ASK --es text 'the screen is too bright'"
 ```
 
-To run the same test as the table above, with the server running and the app switched on (`message`, `brightness`, `bigger`, `scam` or `call`, and how many times):
+To run the tasks it was never built for, use `python3 tests/new_tasks.py run`. To run the same test as the table above, with the server running and the app switched on (`message`, `brightness`, `bigger`, `scam` or `call`, and how many times):
 
 ```bash
 python3 tests/phone_test.py brightness 3

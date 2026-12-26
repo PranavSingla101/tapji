@@ -33,14 +33,16 @@ data class Screen(
     /** There's a password or PIN box, so TapJi doesn't look at the picture. */
     val secret: Boolean,
     val items: List<Item>,
+    /** Android keeps this page from TapJi, so only its name is known. */
+    val hidden: Boolean = false,
 ) {
     val page = "$pkg/${if (home) list else title}"
 
-    /** Changes when the parent has moved to something new, but not when a clock ticks or they type. */
+    /** Changes when the parent has moved to something new, but not when a clock or timer ticks, or they type. */
     val signature: String = "$pkg $canScrollDown $canScrollUp " + items.filter { it.type !in PLAIN }
-        .joinToString("|") { if (it.type == "box") "box" else "${it.label}:${it.checked}" }
+        .joinToString("|") { if (it.type == "box") "box" else "${steady(it.label)}:${it.checked}" }
 
-    private val buttons: Set<String> = items.filter { it.type !in PLAIN }.map { it.label }.toSet()
+    private val buttons: Set<String> = items.filter { it.type !in PLAIN }.map { steady(it.label) }.toSet()
 
     /**
      * Whether this is still the page [before] was, perhaps slid a little. A page's name isn't enough: a list of
@@ -48,6 +50,11 @@ data class Screen(
      */
     fun follows(before: Screen): Boolean =
         page == before.page && before.buttons.count { it in buttons } * 5 >= before.buttons.size * 2
+
+    /** The same page, give or take something that moves by itself. What TapJi was about to say still holds. */
+    fun barelyMoved(before: Screen): Boolean =
+        page == before.page && canScrollDown == before.canScrollDown && canScrollUp == before.canScrollUp &&
+            (buttons - before.buttons).size + (before.buttons - buttons).size <= 2
 
     fun byId(id: Int): Item? = items.firstOrNull { it.id == id }
 
@@ -77,7 +84,7 @@ data class Screen(
 
     /** [known] is what TapJi remembers of this list beyond what's on screen. */
     fun toJson(known: ListMemory.Known?, size: Rect): JSONObject = JSONObject()
-        .put("package", pkg).put("app", title).put("home", home).put("secret", secret)
+        .put("package", pkg).put("app", title).put("home", home).put("secret", secret && !hidden).put("hidden", hidden)
         .put("can_scroll_down", canScrollDown).put("can_scroll_up", canScrollUp)
         .put("items", JSONArray(items.map {
             JSONObject().put("id", it.id).put("label", it.label).put("type", it.type)
@@ -93,6 +100,10 @@ data class Screen(
     private companion object {
         /** Not buttons, so they don't count as a new screen when they change. */
         val PLAIN = setOf("text", "words")
+
+        /** A label without its numbers, because timers, percentages and counts change by themselves. */
+        fun steady(label: String) = label.replace(NUMBERS, "#")
+        val NUMBERS = Regex("\\d+")
 
         /** The reader knows English and Hindi letters. When it sees others, it has misread an icon. */
         val MISREAD = Regex("[^\\p{IsLatin}\\p{IsDevanagari}\\p{IsCommon}\\p{IsInherited}]")
@@ -110,8 +121,11 @@ data class Screen(
 /** Turns what's on screen into a short list. Password fields and OTP-like codes never get in. */
 class ScreenReader(private val homePackage: String?) {
 
-    /** [title] is the page's own name, when Android knows it. */
-    fun read(root: AccessibilityNodeInfo, title: String?): Screen {
+    /**
+     * [title] is the page's own name, when Android knows it. [open] is the part of the screen the phone's own bars
+     * don't cover. A button can reach under them, and pressing it there would press Home instead.
+     */
+    fun read(root: AccessibilityNodeInfo, title: String?, open: Rect): Screen {
         val items = mutableListOf<Item>()
         var down = false
         var up = false
@@ -120,7 +134,7 @@ class ScreenReader(private val homePackage: String?) {
         fun add(node: AccessibilityNodeInfo, label: String, type: String, clickable: Boolean, checked: Boolean? = null, visible: Boolean = true) {
             if (label.isBlank() || items.size >= MAX_ITEMS) return
             val bounds = Rect().also(node::getBoundsInScreen)
-            if (bounds.isEmpty) return
+            if (bounds.isEmpty || !bounds.intersect(open)) return
             items += Item(items.size + 1, hideCodes(label.trim().take(200)), type, clickable, checked, visible, bounds)
         }
 
@@ -128,8 +142,11 @@ class ScreenReader(private val homePackage: String?) {
             if (!node.isVisibleToUser) return
             if (node.isPassword) { secret = true; return }
             if (node.isScrollable) {
-                down = down || AccessibilityAction.ACTION_SCROLL_DOWN in node.actionList
-                up = up || AccessibilityAction.ACTION_SCROLL_UP in node.actionList
+                val can = node.actionList
+                // Some lists only say "forward" and "back", which could also mean sideways.
+                val plain = AccessibilityAction.ACTION_SCROLL_DOWN !in can && AccessibilityAction.ACTION_SCROLL_UP !in can && goesDown(node)
+                down = down || AccessibilityAction.ACTION_SCROLL_DOWN in can || plain && AccessibilityAction.ACTION_SCROLL_FORWARD in can
+                up = up || AccessibilityAction.ACTION_SCROLL_UP in can || plain && AccessibilityAction.ACTION_SCROLL_BACKWARD in can
             }
             val slider = node.rangeInfo != null && node.className?.contains("SeekBar") == true
             when {
@@ -154,6 +171,12 @@ class ScreenReader(private val homePackage: String?) {
         val name = title?.ifBlank { null } ?: items.firstOrNull { it.type == "text" }?.label ?: items.firstOrNull()?.label.orEmpty()
         // On the home screen, sliding up opens the full list of apps.
         return Screen(pkg, name, home, down || (home && !up), up, down || up, secret, items)
+    }
+
+    /** Whether a list's rows sit under each other, rather than side by side. */
+    private fun goesDown(list: AccessibilityNodeInfo): Boolean {
+        val rows = (0 until list.childCount).mapNotNull(list::getChild).filter { it.isVisibleToUser }.map { Rect().also(it::getBoundsInScreen) }
+        return rows.any { it.top >= rows[0].bottom }
     }
 
     private fun ownLabel(node: AccessibilityNodeInfo): String =

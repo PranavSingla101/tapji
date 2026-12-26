@@ -35,6 +35,8 @@ data class Screen(
     val items: List<Item>,
     /** Android keeps this page from TapJi, so only its name is known. */
     val hidden: Boolean = false,
+    /** The keyboard is up, so the bottom of the page can't be seen. */
+    val keyboard: Boolean = false,
 ) {
     val page = "$pkg/${if (home) list else title}"
 
@@ -85,6 +87,7 @@ data class Screen(
     /** [known] is what TapJi remembers of this list beyond what's on screen. */
     fun toJson(known: ListMemory.Known?, size: Rect): JSONObject = JSONObject()
         .put("package", pkg).put("app", title).put("home", home).put("secret", secret && !hidden).put("hidden", hidden)
+        .put("keyboard", keyboard)
         .put("can_scroll_down", canScrollDown).put("can_scroll_up", canScrollUp)
         .put("items", JSONArray(items.map {
             JSONObject().put("id", it.id).put("label", it.label).put("type", it.type)

@@ -10,6 +10,8 @@ import android.view.accessibility.AccessibilityWindowInfo
 /**
  * Lets the tests type a question, or save the words TapJi sees:
  * adb shell am broadcast -n app.tapji/.DebugAsk -a app.tapji.ASK --es text "'the screen is too bright'"
+ * Or play it a recorded question, saved as files/question.wav, as if it came from the microphone:
+ * adb shell am broadcast -n app.tapji/.DebugAsk -a app.tapji.HEAR
  * adb shell am broadcast -n app.tapji/.DebugAsk -a app.tapji.LOOK
  * adb shell am broadcast -n app.tapji/.DebugAsk -a app.tapji.FORGET
  * Or log which windows and lists TapJi is given, for when it can't see something:
@@ -30,6 +32,7 @@ class DebugAsk : BroadcastReceiver() {
                 if (window.type == AccessibilityWindowInfo.TYPE_APPLICATION) lists(window.root)
             }
             "app.tapji.FORGET" -> service.forget()
+            "app.tapji.HEAR" -> service.ask(context.filesDir.resolve("question.wav").readBytes(), "")
             else -> service.ask(null, intent.getStringExtra("text") ?: return)
         }
     }

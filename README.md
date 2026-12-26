@@ -36,7 +36,7 @@ There's a clickable sketch in [screens.html](screens.html). Download it and open
 
 | Part | Status |
 |---|---|
-| Server | Works. On screens saved from the emulator, it chose the right next step in 33 of 33 cases and followed a conversation in 28 of 28 |
+| Server | Works. On screens saved from the emulator, it chose the right next step in 37 of 37 cases and followed a conversation in 28 of 28 |
 | Android app | First version works: floating button, pointing finger, voice |
 
 On a virtual Pixel 8 with Android 15, a test script plays the parent: it asks in different words, presses only what TapJi points at, sometimes presses the wrong thing, and checks that the phone really changed. For brightness and text size, it also checks that nothing else changed and that TapJi stopped. Those questions are typed, not spoken. One person has also spoken to it in Hindi, and it understood every word.
@@ -51,11 +51,12 @@ On a virtual Pixel 8 with Android 15, a test script plays the parent: it asks in
 | Check whether a message looks like a scam | 3 of 3, always the same message. In a separate test of 20 made-up messages, it flagged all 10 scams and none of the normal ones |
 | Send a photo on WhatsApp | Not started |
 
-**Tasks it was never built for.** We wrote 15 of these to see how it copes with surprises, such as setting an alarm, saving a contact or turning off the location. The first ten showed general faults, like a ticking timer that kept it from speaking. After fixing those, it got 4 of 5 fresh ones right first time, and the fifth after one more fix. Known gaps:
+**Tasks it was never built for.** We wrote 17 of these to see how it copes with surprises, such as setting an alarm, saving a contact, dialling a number or turning off the location. The first version got 6 of the first ten. We fixed the general faults they showed, never one task at a time, and then ran them all again: it now gets 16 of the 17. In that last run, one of the 16 had stopped because our script typed nothing when TapJi asked it to. With that fixed, it passed 3 of 3. Known gaps:
 
-- Setting a timer works only some of the time. It has set 5 seconds instead of 5 minutes.
+- Entering a time or a number sometimes takes a detour, such as rubbing out a digit and typing it again. Those steps can take 5 to 7 seconds.
+- Once, partway through setting a timer, it went quiet. It hasn't happened again in five more tries, and we don't know why it did.
 - Android hides some pages from apps like this one, such as Wi-Fi. There TapJi can only explain in words.
-- One of the 15, stopping the screen from turning, can't be done on the virtual phone, so it isn't counted either way.
+- The one it doesn't get, stopping the screen from turning, can't be done on the virtual phone.
 
 ## Built on Sarvam
 

@@ -1,0 +1,130 @@
+{
+"package": "com.google.android.deskclock",
+"app": "Alarm",
+"home": false,
+"secret": false,
+"can_scroll_down": false,
+"can_scroll_up": false,
+"items": [
+{
+"id": 1,
+"label": "Select time",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 300,
+"y": 250
+},
+{
+"id": 2,
+"label": "6",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 300,
+"y": 320
+},
+{
+"id": 3,
+"label": ":",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 400,
+"y": 320
+},
+{
+"id": 4,
+"label": "00",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 320
+},
+{
+"id": 5,
+"label": "AM",
+"type": "button",
+"clickable": true,
+"checked": false,
+"visible": true,
+"x": 700,
+"y": 300
+},
+{
+"id": 6,
+"label": "PM",
+"type": "button",
+"clickable": true,
+"checked": true,
+"visible": true,
+"x": 700,
+"y": 345
+},
+{
+"id": 7,
+"label": "Cancel",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 600,
+"y": 800
+},
+{
+"id": 8,
+"label": "OK",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 800,
+"y": 800
+}
+],
+"phone": {
+"apps": [
+"Calendar",
+"Camera",
+"Chrome",
+"Clock",
+"Contacts",
+"Drive",
+"Files",
+"Gmail",
+"Google",
+"Maps",
+"Messages",
+"Phone",
+"Photos",
+"Play Store",
+"Safety",
+"Settings",
+"TMoble",
+"Voice Search",
+"YT Music",
+"YouTube"
+],
+"now": {
+"brightness": "1%",
+"automatic brightness": "off",
+"text size": "100% of normal",
+"dark mode": "off",
+"screen turns when tilted": "on",
+"ringer": "on",
+"ring volume": "71%",
+"video and music volume": "73%",
+"do not disturb": "off",
+"airplane mode": "off",
+"wi-fi": "on",
+"internet": "working",
+"battery": "100%",
+"free space": "81%"
+}
+}
+}

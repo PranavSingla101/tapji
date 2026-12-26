@@ -1,0 +1,290 @@
+{
+"package": "com.google.android.deskclock",
+"app": "Timer",
+"home": false,
+"secret": false,
+"can_scroll_down": false,
+"can_scroll_up": false,
+"items": [
+{
+"id": 1,
+"label": "Timer",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 126,
+"y": 89
+},
+{
+"id": 2,
+"label": "More options",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 950,
+"y": 89
+},
+{
+"id": 3,
+"label": "00h 05m 00s",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 199
+},
+{
+"id": 4,
+"label": "1",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 251,
+"y": 329
+},
+{
+"id": 5,
+"label": "2",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 329
+},
+{
+"id": 6,
+"label": "3",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 748,
+"y": 329
+},
+{
+"id": 7,
+"label": "4",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 251,
+"y": 441
+},
+{
+"id": 8,
+"label": "5",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 441
+},
+{
+"id": 9,
+"label": "6",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 748,
+"y": 441
+},
+{
+"id": 10,
+"label": "7",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 251,
+"y": 552
+},
+{
+"id": 11,
+"label": "8",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 552
+},
+{
+"id": 12,
+"label": "9",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 748,
+"y": 552
+},
+{
+"id": 13,
+"label": "00",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 251,
+"y": 664
+},
+{
+"id": 14,
+"label": "0",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 664
+},
+{
+"id": 15,
+"label": "⌫",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 748,
+"y": 664
+},
+{
+"id": 16,
+"label": "Start",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 500,
+"y": 790
+},
+{
+"id": 17,
+"label": "Alarm",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 100,
+"y": 903
+},
+{
+"id": 18,
+"label": "Clock",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 300,
+"y": 903
+},
+{
+"id": 19,
+"label": "Timer",
+"type": "text",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 903
+},
+{
+"id": 20,
+"label": "Stopwatch",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 700,
+"y": 903
+},
+{
+"id": 21,
+"label": "Bedtime",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 900,
+"y": 903
+},
+{
+"id": 22,
+"label": "Alarm",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 98,
+"y": 925
+},
+{
+"id": 23,
+"label": "Clock",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 298,
+"y": 924
+},
+{
+"id": 24,
+"label": "Stopwatch Bedtime",
+"type": "words",
+"clickable": false,
+"checked": null,
+"visible": true,
+"x": 790,
+"y": 925
+}
+],
+"phone": {
+"apps": [
+"Calendar",
+"Camera",
+"Chrome",
+"Clock",
+"Contacts",
+"Drive",
+"Files",
+"Gmail",
+"Google",
+"Maps",
+"Messages",
+"Phone",
+"Photos",
+"Play Store",
+"Safety",
+"Settings",
+"TMoble",
+"Voice Search",
+"YT Music",
+"YouTube"
+],
+"now": {
+"brightness": "1%",
+"automatic brightness": "off",
+"text size": "100% of normal",
+"dark mode": "off",
+"screen turns when tilted": "on",
+"ringer": "on",
+"ring volume": "71%",
+"video and music volume": "73%",
+"do not disturb": "off",
+"airplane mode": "off",
+"wi-fi": "on",
+"internet": "working",
+"battery": "100%",
+"free space": "81%"
+}
+}
+}

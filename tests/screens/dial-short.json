@@ -1,0 +1,200 @@
+{
+"package": "com.google.android.dialer",
+"app": "Phone",
+"home": false,
+"secret": false,
+"can_scroll_down": false,
+"can_scroll_up": false,
+"items": [
+{
+"id": 1,
+"label": "987654321",
+"type": "box",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 450
+},
+{
+"id": 2,
+"label": "1",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 250,
+"y": 550
+},
+{
+"id": 3,
+"label": "2",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 550
+},
+{
+"id": 4,
+"label": "3",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 750,
+"y": 550
+},
+{
+"id": 5,
+"label": "4",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 250,
+"y": 630
+},
+{
+"id": 6,
+"label": "5",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 630
+},
+{
+"id": 7,
+"label": "6",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 750,
+"y": 630
+},
+{
+"id": 8,
+"label": "7",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 250,
+"y": 710
+},
+{
+"id": 9,
+"label": "8",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 710
+},
+{
+"id": 10,
+"label": "9",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 750,
+"y": 710
+},
+{
+"id": 11,
+"label": "*",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 250,
+"y": 790
+},
+{
+"id": 12,
+"label": "0",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 500,
+"y": 790
+},
+{
+"id": 13,
+"label": "#",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 750,
+"y": 790
+},
+{
+"id": 14,
+"label": "Call",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": false,
+"x": 500,
+"y": 900
+},
+{
+"id": 15,
+"label": "⌫",
+"type": "button",
+"clickable": true,
+"checked": null,
+"visible": true,
+"x": 750,
+"y": 900
+}
+],
+"phone": {
+"apps": [
+"Calendar",
+"Camera",
+"Chrome",
+"Clock",
+"Contacts",
+"Drive",
+"Files",
+"Gmail",
+"Google",
+"Maps",
+"Messages",
+"Phone",
+"Photos",
+"Play Store",
+"Safety",
+"Settings",
+"TMoble",
+"Voice Search",
+"YT Music",
+"YouTube"
+],
+"now": {
+"brightness": "1%",
+"automatic brightness": "off",
+"text size": "100% of normal",
+"dark mode": "off",
+"screen turns when tilted": "on",
+"ringer": "on",
+"ring volume": "71%",
+"video and music volume": "73%",
+"do not disturb": "off",
+"airplane mode": "off",
+"wi-fi": "on",
+"internet": "working",
+"battery": "100%",
+"free space": "81%"
+}
+}
+}

@@ -340,6 +340,7 @@ class TapJiService : AccessibilityService() {
         if (event.eventType == AccessibilityEvent.TYPE_VIEW_CLICKED && !busy && !typing) {
             // A row is often reported with more words than its label, such as "Internet AndroidWifi".
             if (pointingAt?.let { what.startsWith("pressed ${it.label}") } == true) pointingAt = null
+            pointer.clear() // at once, or it would point at the wrong thing on the next page
             main.removeCallbacks(nothingChanged)
             main.postDelayed(nothingChanged, NOTHING_MS)
         }
@@ -412,6 +413,7 @@ class TapJiService : AccessibilityService() {
                 // A page that's still loading looks empty, so wait until two looks agree.
                 if (now.signature != loading) {
                     loading = now.signature
+                    if (pointingAt != null && now.page != pointingOn?.page) pointer.clear() // not every app reports a press
                     main.postDelayed(look, CONFIRM_MS)
                     return@Runnable
                 }
@@ -437,7 +439,10 @@ class TapJiService : AccessibilityService() {
     /** While one page turns into another, Android briefly has no screen to give. */
     private fun lookAgain(tries: Int, giveUp: () -> Unit, retry: () -> Unit) {
         val mine = turn
-        if (tries >= 8 || inBlockedApp()) return giveUp()
+        if (tries >= 8 || inBlockedApp()) {
+            if (BuildConfig.DEBUG) Log.d(TAG, "CAN'T READ ${activeWindow()?.run { "$title, ${root?.packageName}" }}")
+            return giveUp()
+        }
         main.postDelayed({ if (mine == turn) retry() }, 250)
     }
 
@@ -474,7 +479,7 @@ class TapJiService : AccessibilityService() {
         val metrics = windowManager.currentWindowMetrics
         val bars = metrics.windowInsets.getInsets(WindowInsets.Type.navigationBars())
         val open = metrics.bounds.run { Rect(left + bars.left, top, right - bars.right, bottom - bars.bottom) }
-        return reader.read(root, window.title?.toString(), open)
+        return reader.read(root, window.title?.toString(), open).copy(keyboard = keyboardOpen())
     }
 
     /**

@@ -57,18 +57,28 @@ async def decide(state: dict, question: str, options: dict[str, str]) -> tuple[s
 
 async def think(prompt: str, question: str, harder: bool = False) -> str:
     """The brain's model, hosted by Sarvam. If the first one is down or slow, the second takes over.
-    `harder` lets it think first. If that takes too long, the quick answer has to do."""
-    for model, extra in [THINKER] * harder + BRAINS:
+    `harder` lets it think first. The quick answer is fetched alongside, ready for when thinking takes too long."""
+    quick = asyncio.create_task(first_answer(BRAINS, prompt, question, 6))
+    if harder and (text := await first_answer([THINKER], prompt, question, 4)):
+        quick.cancel()
+        return text
+    if text := await quick:
+        return text
+    raise Down
+
+
+async def first_answer(models: list, prompt: str, question: str, seconds: float) -> str | None:
+    for model, extra in models:
         try:
             r = await asyncio.wait_for(client().chat.completions_v2(
                 model=model, temperature=0.1, max_tokens=3000, response_format={"type": "json_object"},
                 messages=[{"role": "system", "content": prompt}, {"role": "user", "content": question}], **extra,
-            ), timeout=6)
+            ), timeout=seconds)
             if text := r.choices[0].message.content:
                 return text
         except Exception:
             log.exception("%s didn't answer", model)
-    raise Down
+    return None
 
 
 async def write(task: str, facts: dict, language: str) -> str:

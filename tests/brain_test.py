@@ -25,6 +25,7 @@ import sarvam  # noqa: E402
 
 BRIGHT, QUIET, SMALL = "स्क्रीन बहुत तेज़ चमक रही है", "फ़ोन की आवाज़ बहुत कम है", "अक्षर बहुत छोटे हैं, पढ़ा नहीं जा रहा"
 CALL, MESSAGE = "राहुल को फ़ोन करना है", "मुझे राहुल को मैसेज भेजना है कि सब ठीक है।"
+TIMER = "chai ke liye paanch minute ka timer lagana hai"
 VIDEO, FULL = "मुझे बताइए वीडियो कैसे चलाऊँ मैं?", "ਫ਼ੋਨ ਭਰ ਗਿਆ ਹੈ, ਜਗ੍ਹਾ ਨਹੀਂ ਹੈ"
 
 # Word for word what TapJi noted when it asked someone to write the same message twice.
@@ -92,6 +93,11 @@ STEPS = [
     ("home", "मेरी बेटी की शादी की फोटो देखनी है", [], press("Photos")),
     ("home", "कल बारिश होगी क्या?", [], press("Google search", "Chrome", "Google", "Google app", "Voice search", "At a glance", "Search")),
     ("settings-top", MESSAGE, [], does("home", "back")),
+    # Something has been entered, but not yet what they asked for. The alarm and dial pad were made by hand.
+    ("timer-5-seconds", TIMER, [("point Timer", "Clock"), ("point 5", "timer keypad")], press("00", "0", "⌫")),
+    ("timer-5-minutes", TIMER, [("point 5", "timer keypad"), ("point 00", "timer keypad")], press("Start")),
+    ("alarm-pm", "सुबह छह बजे का अलार्म लगाना है", [("point Add alarm", "alarm list"), ("point 6", "time picker")], press("AM")),
+    ("dial-short", "98765 43210 पर फ़ोन लगाना है", [("point 2", "dial pad"), ("point 1", "dial pad")], press("0")),
 ]
 
 # screen, goal, what TapJi said last, what they say now, what should happen

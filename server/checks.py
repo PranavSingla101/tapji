@@ -72,6 +72,8 @@ def good_words(say: str, language: str, action: str, items: list[dict], target: 
     """Whether these words can be spoken as they are. If not, a hand-written line is used."""
     if not say or BLAME.search(say) or len(say) > (240 if action in ("answer", "done") else 130):
         return False
+    if target and target["label"] in say and not sayable(target["label"]):
+        return False
     script = SCRIPTS.get(language)
     if script:
         # Button names stay in English, so leave those out before looking at the letters.
@@ -87,6 +89,11 @@ def good_words(say: str, language: str, action: str, items: list[dict], target: 
             if other not in name and re.search(rf"\bpress {re.escape(other)}\b|{re.escape(other)}\W*(?:पर|को|ਨੂੰ|'ਤੇ)?\W*(?:दबा|ਦਬਾ)", say, re.I):
                 return False
     return True
+
+
+def sayable(label: str) -> bool:
+    """A button marked only with a sign, such as ⌫, has no name to say aloud."""
+    return any(c.isalnum() for c in label)
 
 
 def is_writing_box(target: dict) -> bool:

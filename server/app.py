@@ -83,6 +83,7 @@ class Screen(BaseModel):
     passed: list[Passed] = []
     secret: bool = False  # there's a password box, which the phone never reads
     hidden: bool = False  # Android keeps this page private, so only its name is known
+    keyboard: bool = False  # it's up, and covers the bottom of the page
     happened: list[str] = []  # what they did since the last step
     phone: Phone = Phone()
 
@@ -107,6 +108,7 @@ class Session:
     last: tuple | None = None  # the last step, and the screen it was given on
     tried: Counter = field(default_factory=Counter)  # steps that led back to the same screen
     seen: set = field(default_factory=set)  # screens this task has already been on
+    entering: bool = False  # they're partway through a number, a time or some words
     restarted: bool = False  # it has already started this task again from the home screen
     at_start: dict[str, str] = field(default_factory=dict)  # how the phone was set when they asked
 
@@ -169,7 +171,7 @@ def debug(*words) -> None:
 
 def start(s: Session, goal: str, screen: Screen) -> None:
     s.goal, s.history, s.left, s.tried, s.at_start = goal, [], "", Counter(), screen.phone.now
-    s.setting, s.last, s.restarted, s.seen = "", None, False, set()
+    s.setting, s.last, s.restarted, s.entering, s.seen = "", None, False, False, set()
 
 
 def looks_like(items: list[dict]) -> frozenset:
@@ -241,6 +243,7 @@ def what_is_known(s: Session, screen: Screen, items: list[dict], said: str) -> d
         "screen_name": "Phone home screen" if screen.home else screen.app or screen.package,
         "password_box_here": screen.secret,
         **({"page_hidden": True} if screen.hidden else {}),
+        **({"keyboard_open": True} if screen.keyboard else {}),
         "list": {
             "can_slide_down": screen.can_scroll_down, "can_slide_up": screen.can_scroll_up, "whole_list_seen": seen_all,
             "above": [p.label for p in screen.passed if p.where == "above"],
@@ -272,17 +275,18 @@ async def guide(s: Session, screen: Screen, said: str = "") -> dict:
         return await reply(s, "stop", await say_line(s, "lost"))
 
     problems = []
-    # Back on a screen they've been on before means it isn't getting anywhere, so think harder.
+    # Back on a screen they've been on before means it isn't getting anywhere, so think harder. Partway through
+    # entering a time or a number too: the quick answer tends to rub out what's there instead of finishing it.
     lost = not said and looks_like(items) in s.seen
     for _ in range(TRIES):
         try:
-            idea = await brain.think(what_is_known(s, screen, items, said), s.language, problems, harder=lost)
+            idea = await brain.think(what_is_known(s, screen, items, said), s.language, problems, harder=lost or s.entering)
         except sarvam.Down:
             s.active = False
             return await reply(s, "stop", await say_line(s, "trouble"))
         debug("IDEA", idea)
-        if idea and idea["action"] == "answer" and not said and not screen.hidden and not problems:
-            problems.append("nobody asked anything. If the next thing to press is on this screen, point to it. If it really isn't, answer again.")
+        if idea and idea["action"] == "answer" and (not said or idea["new_goal"]) and not screen.hidden and not problems:
+            problems.append("they need to be shown, not told. If the next thing to press is on this screen, point to it. If it really isn't, answer again.")
             continue
         if idea is None:
             problems.append("it wasn't readable JSON with one of the listed actions.")
@@ -326,6 +330,7 @@ async def carry_out(s: Session, screen: Screen, items: list[dict], said: str, id
     if idea["setting"] in screen.phone.now and (fresh or not s.setting):
         s.setting = idea["setting"]
     s.seen.add(looks_like(items))
+    s.entering = idea["unfinished"]
     if action == "check_message":
         s.active = False
         return await check_message(s, items)
@@ -367,7 +372,7 @@ async def carry_out(s: Session, screen: Screen, items: list[dict], said: str, id
     if checks.is_money_app(target, screen.home):  # TapJi stops at the door
         s.active = False
         return await reply(s, "point", await words("money", label), target, final=True)
-    named = target["visible"] and len(label) <= 40
+    named = target["visible"] and len(label) <= 40 and checks.sayable(label)
     return await reply(s, "point", await words("point" if named else "here", label), target)
 
 

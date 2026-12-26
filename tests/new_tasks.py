@@ -61,8 +61,16 @@ def next_alarm():
 
 def timer_minutes():
     """Minutes left on a running timer, or 0."""
-    found = re.search(r"TIMER_EXPIRED.*?whenElapsed=?\s*\+?(?:(\d+)m)?(\d+)s", shell("dumpsys alarm"), re.S)
-    return int(found[1] or 0) + int(found[2]) / 60 if found else 0
+    found = re.search(r"TIMER_EXPIRED.*?whenElapsed=?\s*\+?(?:(\d+)h)?(?:(\d+)m)?(\d+)s", shell("dumpsys alarm"), re.S)
+    return int(found[1] or 0) * 60 + int(found[2] or 0) + int(found[3]) / 60 if found else 0
+
+
+def dialled(number):
+    """Whether this number was called. The emulator's calls go nowhere."""
+    time.sleep(3)
+    phone.hang_up()
+    time.sleep(1)
+    return number in shell("content query --uri content://call_log/calls --projection number:type")
 
 
 @dataclass
@@ -75,6 +83,7 @@ class Task:
     may_change: tuple = ()
     writes: Callable[[str], str] = field(default=lambda box: "")
     slide: int = 250
+    calls: bool = False  # TapJi goes quiet once a call starts, so it doesn't say it has finished
     by_hand: str = ""  # what they do themselves on a page Android hides from TapJi. Check TapJi's words really say so
 
 
@@ -137,7 +146,7 @@ SECOND = {
         undo="settings put system sound_effects_enabled 1", may_change=("sound_effects_enabled",)),
     "24 hours": Task(
         "घड़ी में 14:00, 15:00 वाला समय चाहिए, AM PM नहीं", lambda: get("system time_12_24") == "24",
-        before="settings put system time_12_24 12", do="settings put system time_12_24 24", undo="settings delete system time_12_24", may_change=("time_12_24",)),
+        before="settings put system time_12_24 12", do="settings put system time_12_24 24", undo="settings delete system time_12_24", may_change=("time_12_24",), writes=lambda box: "24 hour"),
     "remove contact": Task(
         "ਮੀਨਾ ਦਾ ਨੰਬਰ ਫ਼ੋਨ ਵਿੱਚੋਂ ਹਟਾਉਣਾ ਹੈ", lambda: not person(), before="", do=f"content delete --uri {PEOPLE} --where \"display_name='Meena'\"",
         undo=f"content delete --uri {PEOPLE} --where \"display_name='Meena'\""),
@@ -147,6 +156,18 @@ SECOND = {
         undo="cmd location set-location-enabled true", may_change=("location_mode", "location_providers_allowed", "location_changer", "network_recommendations_enabled")),
 }
 SECOND["remove contact"].before = add_person
+
+# Written after TapJi learned to check what's been entered so far.
+THIRD = {
+    "long timer": Task(
+        "डेढ़ घंटे का टाइमर लगाना है", lambda: 88 < timer_minutes() <= 90,
+        before=TASKS["timer"].before, undo=TASKS["timer"].undo,
+        do="am start -a android.intent.action.SET_TIMER --ei android.intent.extra.alarm.LENGTH 5400 --ez android.intent.extra.alarm.SKIP_UI true"),
+    "dial": Task(
+        "91234 56780 पर फ़ोन लगाना है", lambda: dialled("9123456780"), do="am start -a android.intent.action.CALL -d tel:9123456780",
+        before="content delete --uri content://call_log/calls --where \"number='9123456780'\"",
+        undo="content delete --uri content://call_log/calls --where \"number='9123456780'\"", writes=lambda box: "9123456780", calls=True),
+}
 
 
 def check(name, task):
@@ -176,7 +197,7 @@ def attempt(name, task):
         shell(f"input swipe {x} {y} {int(x) + task.slide} {y} 400")
         time.sleep(1)
     problems = [] if task.works() else ["the phone isn't how they wanted it"]
-    problems += phone.finish(steps, was, *task.may_change)
+    problems += phone.finish(steps, was, *task.may_change, ends=("point",) if task.calls else ("check", "done", "explain"))
     shell("am broadcast -n app.tapji/.DebugAsk -a app.tapji.FORGET")  # or it would go on helping with this one
     run(task.undo)
     print(f"{'BAD' if problems else 'ok '} {name}: {', '.join(problems)}", flush=True)
@@ -186,7 +207,7 @@ def attempt(name, task):
 
 
 def main():
-    every = TASKS | SECOND
+    every = TASKS | SECOND | THIRD
     chosen = {n: t for n, t in every.items() if n in sys.argv[2:] or not sys.argv[2:]}
     if sys.argv[1] == "check":
         for name, task in chosen.items():

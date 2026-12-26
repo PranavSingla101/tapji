@@ -29,8 +29,8 @@ MESSAGE = ["मुझे राहुल को मैसेज भेजना 
 CALL = ["राहुल को फ़ोन करना है", "ਰਾਹੁਲ ਨੂੰ ਫ਼ੋਨ ਲਾਉਣਾ ਹੈ", "Rahul ko call karna hai", "मुझे राहुल से बात करनी है", "I want to call Rahul"]
 
 
-# Settings and Camera change these as soon as they're opened, whoever opens them.
-BY_ITSELF = ("log_to_database_enabled", "battery_widget_enabled", "flashlight_available")
+# Settings and Camera change these as soon as they're opened, whoever opens them. The first is only a version stamp.
+BY_ITSELF = ("zen_mode_config_etag", "log_to_database_enabled", "battery_widget_enabled", "flashlight_available")
 
 
 def adb(*args):
@@ -110,6 +110,8 @@ def follow(question, wrong_at=None, flick=False, writes="", answers=(), by_hand=
             shell(f"am broadcast -n app.tapji/.DebugAsk -a app.tapji.ASK --es text '{answers.pop(0)}'")
             continue
         if action in ("explain", "stop", "done", "verdict", "answer", "blocked", "check"):
+            break
+        if re.search(r"robot|captcha", target, re.I):  # only a real person may say so, and this script isn't one
             break
         if wrong_at and action == "point" and target == wrong_at[0] and not slipped:
             slipped = True

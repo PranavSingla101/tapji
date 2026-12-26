@@ -316,7 +316,36 @@ def test_a_slow_thinker_falls_back_to_the_quick_answer(monkeypatch):
         return N(choices=[N(message=N(content="quick"))])
 
     monkeypatch.setattr(sarvam, "client", lambda: N(chat=N(completions_v2=answer)))
-    assert asyncio.run(sarvam.think("", "", harder=True)) == "quick" and asked == ["low", "none"]
+    assert asyncio.run(sarvam.think("", "", harder=True)) == "quick" and sorted(asked) == ["low", "none"]
+
+
+def test_thinks_harder_partway_through_entering_something(models):
+    models["ideas"] = [idea("point", 1, "5", "Press 5.", so_far="0 minutes doesn't match 5 minutes"),
+                       idea("point", 2, "00", "Press 00.", so_far="5 seconds"),
+                       idea("point", 3, "Start", "Press Start.", so_far="5 minutes matches"), idea("done")]
+    for n, shown in enumerate(("0 minutes", "5 seconds", "5 minutes", "running")):
+        (go_next if n else ask)(screen("5", "00", "Start", shown))
+    assert models["harder"] == [False, True, True, False]
+
+
+def test_the_brain_knows_the_keyboard_is_in_the_way(models):
+    ask({**screen("Phone number"), "keyboard": True})
+    assert models["facts"][0]["keyboard_open"] is True
+    ask(screen("Phone number"))
+    assert "keyboard_open" not in models["facts"][-1]
+
+
+def test_shows_the_first_step_instead_of_explaining_the_way(models):
+    models["ideas"] = [idea("answer", say="Open Settings, then find Display.", new_goal="dim the screen"), idea("point", 1, "Settings", "Press Settings.")]
+    assert ask(screen("Settings"))["target"]["label"] == "Settings"
+    models["ideas"] = [idea("answer", say="It makes the screen darker.")]  # a question about the step gets its answer
+    assert ask(screen("Settings"), text="why?", in_task=True)["action"] == "answer"
+
+
+def test_a_sign_is_never_read_aloud(models):
+    models["ideas"] = [idea("point", 1, "⌫", "Press ⌫.")]
+    r = ask(screen("⌫", "5"))
+    assert r["target"]["label"] == "⌫" and "⌫" not in r["say"]
 
 
 def test_says_so_when_the_models_are_down(models):

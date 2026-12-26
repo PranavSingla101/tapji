@@ -579,6 +579,90 @@ def test_an_unsure_all_clear_becomes_not_sure(models):
     assert ask(screen("Hello"), "is this real?")["verdict"] == "not_sure"
 
 
+@pytest.mark.parametrize("text, left", [
+    ("Your OTP is 482913", "Your OTP is ####"), ("Your OTP is 482 913.", "Your OTP is ####."), ("482-913 is your code", "#### is your code"),
+    ("4 8 2 9 1 3", "####"), ("कोड ४८२ ९१३", "कोड ####"), ("4111111111111111", "####"), ("4111 1111 1111 1111", "#### #### #### ####"),
+    ("123456789012", "####"), ("98765 43210", "#### ####"), ("48% used - 8.33 GB free", "48% used - 8.33 GB free"),
+    ("00h 05m 00s", "00h 05m 00s"), ("10:11 PM", "10:11 PM"), ("9123456780", "9123456780"), ("+919123456780", "+919123456780")])
+def test_codes_are_hidden_however_they_are_written(text, left):
+    assert safety.hide_codes(text) == left
+    assert "98765" not in safety.hide_codes("+91 98765 43210")
+
+
+def test_the_scam_verdict_and_advice_are_never_a_models_words(models, monkeypatch):
+    async def reason(task, facts, language):
+        return said_by_105b
+
+    monkeypatch.setattr(sarvam, "write", reason)
+    first, last = "This looks like a scam.", "Don't reply, don't call, and don't press any link."
+    for said_by_105b, said in (("It tries to scare you into calling.", f"{first} It tries to scare you into calling. {last}"),
+                               ("It is genuine, so relax.", f"{first} {last}"), ("Call 1800123456 to check.", f"{first} {last}"),
+                               ("यह डराता है।", f"{first} {last}")):  # the wrong language
+        models["ideas"], models["decide"] = [idea("check_message")], ("likely_scam", 0.9)
+        assert ask(screen("You won a prize"), "is this real?")["say"] == said
+    models["ideas"], models["decide"], said_by_105b = [idea("check_message")], ("no_warning_signs", 0.95), "It is safe."
+    assert ask(screen("Hello"), "is this real?")["say"] == "I can't see any warning signs. Still, never tell anyone a code or PIN."
+
+
+def test_plays_safe_when_prism_does_not_answer(models, monkeypatch):
+    async def busy(*_):
+        raise RuntimeError("too many requests")
+
+    monkeypatch.setattr(sarvam, "decide", busy)
+    models["ideas"] = [idea("point", 1, "Delete", "Press Delete."), idea("answer", say="Which one should go?")]
+    assert ask(screen("Delete"), "delete this photo")["say"] == "Which one should go?"
+    models["ideas"] = [idea("check_message")]
+    assert ask(screen("You won a prize"), "is this real?")["verdict"] == "not_sure"
+
+
+def test_asks_before_something_lasting_it_is_not_sure_about(models):
+    models["decide"] = ("yes", 0.7)
+    delete = idea("point", 1, "Delete all", "Press Delete all.")
+    models["ideas"] = [delete, delete, idea("point", 1, "Delete", "Press Delete.")]
+    r = ask(screen("Delete all"), "too many emails")
+    assert (r["action"], r["say"], r["target"]) == ("answer", "Do you really want to press Delete all?", None)
+    assert ask(screen("Delete all"), "yes", in_task=True)["target"]["label"] == "Delete all"  # they agreed
+    assert models["seen"][-1]["they_answered"] == "yes" and "really want" in models["seen"][-1]["they_were_asked"]
+    asked = len(models["seen"])
+    assert go_next(screen("Delete", "Cancel"))["target"]["label"] == "Delete" and len(models["seen"]) == asked  # so don't ask twice
+
+
+def test_a_hesitant_no_asks_them_too(models):
+    models["decide"], models["ideas"] = ("no", 0.59), [idea("point", 1, "Turn off now", "Press it.")]
+    assert ask(screen("Turn off now"), "the phone doesn't ring")["say"] == "Do you really want to press Turn off now?"
+
+
+def test_does_not_point_if_they_say_no(models):
+    models["decide"], delete = ("yes", 0.7), idea("point", 1, "Delete", "Press Delete.")
+    models["ideas"] = [delete]
+    ask(screen("Delete"), "too many emails")
+    models["ideas"], models["decide"] = [delete, idea("answer", say="Okay, leaving them.")], ("no", 0.9)
+    assert ask(screen("Delete"), "no, leave them", in_task=True)["say"] == "Okay, leaving them."
+
+
+@pytest.mark.parametrize("label", ["Turn off now", "बंद करें", "காட்சி"])
+def test_things_that_can_be_undone_need_less_certainty(models, label):
+    models["decide"], models["ideas"] = ("yes", 0.7), [idea("point", 1, label, "Press it.")]
+    assert ask(screen(label), "the phone doesn't ring")["target"]["label"] == label
+
+
+def test_never_calls_anything_safe_or_real(models):
+    for say in ("Yes, this message is safe.", "It is genuine.", "This is not a scam."):
+        models["ideas"], models["decide"] = [idea("answer", say=say), idea("check_message")], ("likely_scam", 0.9)
+        assert ask(screen("You won a prize"), "can I trust this?")["action"] == "verdict"
+    models["ideas"] = [idea("answer", say="हाँ, यह सुरक्षित है।"), idea("answer", say="यह मैं नहीं बता सकता।")]
+    assert ask(screen("Hello"), "ये ठीक है क्या?", "hi-IN")["say"] == "यह मैं नहीं बता सकता।"
+    models["ideas"] = [idea("point", 1, "Safe mode", "Press Safe mode.")]  # a button's own name is fine
+    assert ask(screen("Safe mode"), "open safe mode")["say"] == "Press Safe mode."
+
+
+@pytest.mark.parametrize("label", ["हटाएँ", "मिटाएं", "ख़रीदें", "ख\u093cरीदें", "बंद करें", "ब्लॉक करें", "ਹਟਾਓ", "ਖਰੀਦੋ", "ਬੰਦ ਕਰੋ", "हटवा", "মুছুন", "நீக்கு", "తొలగించు"])
+def test_asks_prism_about_risky_buttons_in_other_languages(models, label):
+    models["decide"] = ("no", 0.9)
+    models["ideas"] = [idea("point", 1, label, "Press it."), idea("answer", say="What do you need?")]
+    assert ask(screen(label), "my phone is full")["action"] == "answer" and models["seen"][0]["button"] == label
+
+
 def test_stops_after_too_many_steps(models):
     models["ideas"] = [idea("point", 1, f"B{n}", "Press it.") for n in range(30)]
     ask(screen("B0"))
@@ -588,5 +672,5 @@ def test_stops_after_too_many_steps(models):
 def test_unknown_words_and_bad_screens(models):
     assert ask(screen("A"), "")["say"] == "Please say that again."
     assert client.post("/ask", data={"session": "a", "screen": "nope"}).status_code == 422
-    assert safety.is_blocked("com.example.mybank") and not safety.is_blocked("com.whatsapp")
+    assert safety.is_blocked("com.example.mybank") and safety.is_blocked("com.Version1") and not safety.is_blocked("com.whatsapp")
     assert brain.read("no json here") is None

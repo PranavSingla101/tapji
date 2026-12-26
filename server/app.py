@@ -38,11 +38,8 @@ VERDICTS = {
     "no_warning_signs": "An ordinary message, such as family news, a reminder, an appointment or a "
                         "delivery update, with nothing asked for",
 }
-VERDICT_TASK = {
-    "likely_scam": "Say this looks like a scam, give the main warning sign, and say not to reply, call or click.",
-    "not_sure": "Say you are not sure about this message, why, and to ask family before acting.",
-    "no_warning_signs": "Say you see no warning signs, but never to share a code or PIN. Never say it is safe or real.",
-}
+REASON = ("This message has already been judged a scam. In one short sentence, say only what the main warning sign in it is. "
+          "No advice, and no numbers or links.")
 
 
 class Item(BaseModel):
@@ -108,6 +105,8 @@ class Session:
     last: tuple | None = None  # the last step, and the screen it was given on
     tried: Counter = field(default_factory=Counter)  # steps that led back to the same screen
     seen: set = field(default_factory=set)  # screens this task has already been on
+    asked: str = ""  # the risky word they've been asked about, such as "delete"
+    agreed: set = field(default_factory=set)  # the risky words they've said yes to
     entering: bool = False  # they're partway through a number, a time or some words
     restarted: bool = False  # it has already started this task again from the home screen
     at_start: dict[str, str] = field(default_factory=dict)  # how the phone was set when they asked
@@ -171,6 +170,7 @@ def debug(*words) -> None:
 
 def start(s: Session, goal: str, screen: Screen) -> None:
     s.goal, s.history, s.left, s.tried, s.at_start = goal, [], "", Counter(), screen.phone.now
+    s.asked, s.agreed = "", set()
     s.setting, s.last, s.restarted, s.entering, s.seen = "", None, False, False, set()
 
 
@@ -314,11 +314,18 @@ async def carry_out(s: Session, screen: Screen, items: list[dict], said: str, id
     again = bool(said and not s.active)
     if action == "check_message" and not said:
         raise checks.Refused("nobody asked about a message.")
+    if action != "check_message" and checks.vouches(idea["say"], items):
+        raise checks.Refused("never say whether something is real or safe. If they're asking about a message, use check_message.")
     target, passed = checks.step(idea, screen, items, lambda a, t: 0 if fresh or again else s.tried[step_key(items, a, t)])
     if target and action == "point" and checks.is_writing_box(target):
         action = "type"  # so the phone knows to look out for the first letter
-    if target and checks.is_risky(target) and not await they_asked_for(target, said or s.goal, screen):
-        raise checks.Refused(f"\"{target['label']}\" could do something they didn't ask for.")
+    ask_first = False
+    risk = checks.risky_word(target) if target else ""
+    if risk and (fresh or risk not in s.agreed):
+        wanted = await they_asked_for(s, target, "" if fresh else s.goal, said, screen)
+        if wanted is False:
+            raise checks.Refused(f"\"{target['label']}\" could do something they didn't ask for.")
+        ask_first = wanted is None
 
     # It holds up, so remember it.
     about = s.setting
@@ -337,7 +344,12 @@ async def carry_out(s: Session, screen: Screen, items: list[dict], said: str, id
     if action == "done" and not said and not any("meaning" in step for step in s.history):
         s.active = False  # nothing proves it, so ask
         return await reply(s, "check", await say_line(s, "finished"))
+    if risk and not ask_first:
+        s.agreed.add(risk)  # Android often asks "Delete?" once more
     label = target["label"] if target else passed.label if passed else ""
+    if ask_first:
+        s.active, s.asked = True, risk
+        return await reply(s, "answer", await say_line(s, "really", label))
     s.left = idea["left_to_do"]
     if action not in ("answer", "done"):
         if action != "type":  # opening the keyboard changes the page, so this step often comes up again
@@ -376,26 +388,54 @@ async def carry_out(s: Session, screen: Screen, items: list[dict], said: str, id
     return await reply(s, "point", await words("point" if named else "here", label), target)
 
 
-async def they_asked_for(target: dict, wish: str, screen: Screen) -> bool:
-    """Sarvam Prism: a second opinion before pointing at something like Delete or Buy."""
-    answer, sure = await sarvam.decide(
-        {"person_wants": wish, "page": screen.app, "button": target["label"]},
-        "Is pressing this button clearly part of what the person wants?",
-        {"yes": "Yes, it does what they asked for", "no": "No, it could delete, pay for or switch off something they didn't mention"})
+async def they_asked_for(s: Session, target: dict, goal: str, said: str, screen: Screen) -> bool | None:
+    """Sarvam Prism: a second opinion before pointing at something like Delete or Buy, or a button in a script this
+    code has no list of risky words for. None means it isn't certain either way, so ask them."""
+    asked, s.asked = s.asked if said and goal else "", ""
+    facts = {"person_wants": goal or said, "page": screen.app, "button": target["label"]}
+    if goal and said:
+        facts |= {"they_were_asked": next((t["tapji"] for t in reversed(s.talk) if "tapji" in t), ""), "they_answered": said}
+    try:
+        answer, sure = await sarvam.decide(
+            facts, "Is pressing this button clearly part of what the person wants?",
+            {"yes": "Yes, it does what they asked for", "no": "No, it could delete, pay for or switch off something they didn't mention"})
+    except Exception:
+        log.exception("No second opinion, so not pointing at it")
+        return False
     debug("RISKY", target["label"], answer, round(sure, 2))
-    return answer == "yes" and sure >= 0.6
+    if answer != "yes":
+        return False if sure >= 0.7 else None
+    just_agreed = asked == checks.risky_word(target)
+    return True if just_agreed or sure >= (0.8 if checks.lasts(target) else 0.6) else None
 
 
 async def check_message(s: Session, items: list[dict]) -> dict:
     text = [i["label"] for i in items]
-    verdict, sure = await sarvam.decide(
-        {"text_on_screen": text}, 
-        "This is a phone screen with a message conversation open. Judge only the message someone sent, "
-        "not the app's own buttons. Is it a scam?", VERDICTS)
+    try:
+        verdict, sure = await sarvam.decide(
+            {"text_on_screen": text},
+            "This is a phone screen with a message conversation open. Judge only the message someone sent, "
+            "not the app's own buttons. Is it a scam?", VERDICTS)
+    except Exception:
+        log.exception("Couldn't judge the message, so saying it's not sure")
+        verdict, sure = "not_sure", 1.0
     if verdict == "no_warning_signs" and sure < 0.7:
         verdict = "not_sure"
-    say = await sarvam.write(VERDICT_TASK[verdict], {"text_on_screen": text}, s.language)
-    return await reply(s, "verdict", say, verdict=verdict)
+    if verdict != "likely_scam":
+        return await reply(s, "verdict", await say_line(s, "unsure" if verdict == "not_sure" else "no_signs"), verdict=verdict)
+    # The verdict and the advice are always written lines. Only the reason between them is a model's, and it's checked.
+    first, reason, last = await asyncio.gather(say_line(s, "scam"), why_scam(s, text), say_line(s, "scam_do"))
+    return await reply(s, "verdict", " ".join(filter(None, (first, reason, last))), verdict=verdict)
+
+
+async def why_scam(s: Session, text: list[str]) -> str:
+    """Sarvam 105B: the main warning sign. Nothing if it isn't fit to say, or takes too long."""
+    try:
+        reason = await asyncio.wait_for(sarvam.write(REASON, {"text_on_screen": text}, s.language), 5)
+    except Exception:
+        log.exception("No reason given")
+        return ""
+    return reason if checks.good_reason(reason, s.language) else ""
 
 
 @app.get("/health")

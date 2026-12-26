@@ -86,7 +86,7 @@ class TapJiService : AccessibilityService() {
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)
         reader = ScreenReader(home?.activityInfo?.packageName)
         eyes = Eyes(this)
-        phone = Phone(this)
+        phone = Phone(this).also(Phone::findPaymentApps)
         addOverlays()
         instance = this
     }
@@ -161,6 +161,7 @@ class TapJiService : AccessibilityService() {
     /** Sends a question. Text stands in for speech in debug builds. */
     fun ask(audio: ByteArray?, text: String, tries: Int = 0) {
         lastSaid = ""
+        phone.findPaymentApps() // one may have been added since last time
         val screen = readScreen() ?: return lookAgain(tries, ::finishTurn) { ask(audio, text, tries + 1) }
         if (System.currentTimeMillis() - lastTask > FORGET_MS) forget()
         val inTask = guiding

@@ -36,7 +36,7 @@ There's a clickable sketch in [screens.html](screens.html). Download it and open
 
 | Part | Status |
 |---|---|
-| Server | Works. On screens saved from the emulator, it chose the right next step in 37 of 37 cases and followed a conversation in 28 of 28 |
+| Server | Works. On screens saved from the emulator, it chose the right next step in 36 of 37 cases and followed a conversation in 28 of 28 |
 | Android app | First version works: floating button, pointing finger, voice |
 
 On a virtual Pixel 8 with Android 15, a test script plays the parent: it asks in different words, presses only what TapJi points at, sometimes presses the wrong thing, and checks that the phone really changed. For brightness and text size, it also checks that nothing else changed and that TapJi stopped. Those questions are typed, not spoken. One person has also spoken to it in Hindi, and it understood every word.
@@ -51,10 +51,11 @@ On a virtual Pixel 8 with Android 15, a test script plays the parent: it asks in
 | Check whether a message looks like a scam | 3 of 3, always the same message. In a separate test of 20 made-up messages, it flagged all 10 scams and none of the normal ones |
 | Send a photo on WhatsApp | Not started |
 
-**Tasks it was never built for.** We wrote 17 of these to see how it copes with surprises, such as setting an alarm, saving a contact, dialling a number or turning off the location. The first version got 6 of the first ten. We fixed the general faults they showed, never one task at a time, and then ran them all again: it now gets 16 of the 17. In that last run, one of the 16 had stopped because our script typed nothing when TapJi asked it to. With that fixed, it passed 3 of 3. Known gaps:
+**Tasks it was never built for.** We wrote 17 of these to see how it copes with surprises, such as setting an alarm, saving a contact, dialling a number or turning off the location. The first version got 6 of the first ten. We fixed the general faults they showed, never one task at a time, and then ran them all again: it now gets 16 of the 17. Known gaps:
 
 - Entering a time or a number sometimes takes a detour, such as rubbing out a digit and typing it again. Those steps can take 5 to 7 seconds.
 - Once, partway through setting a timer, it went quiet. It hasn't happened again in five more tries, and we don't know why it did.
+- With a message written but not sent, it sometimes asks "is it sorted?" instead of pointing at Send. On one saved screen that happened 2 times in 20. It hasn't happened on the virtual phone.
 - Android hides some pages from apps like this one, such as Wi-Fi. There TapJi can only explain in words.
 - The one it doesn't get, stopping the screen from turning, can't be done on the virtual phone.
 
@@ -64,8 +65,8 @@ On a virtual Pixel 8 with Android 15, a test script plays the parent: it asks in
 |---|---|
 | **Saaras v4** | Hears the problem and recognises the language |
 | **Token Factory** | Runs the brain. DeepSeek V4.1 Flash, hosted by Sarvam, looks at the goal, the conversation and the screen, then decides the next step. Gemma 4 takes over if it's down |
-| **Sarvam Prism** | Judges suspicious messages, and gives a second opinion before TapJi points at something like Delete or Buy |
-| **Sarvam 105B** | Explains what's wrong with a message, in their language |
+| **Sarvam Prism** | Judges suspicious messages, and gives a second opinion before TapJi points at something like Delete or Buy. If it isn't certain, TapJi asks the person first |
+| **Sarvam 105B** | Gives the reason a message looks like a scam, in their language. The verdict and the advice are fixed lines |
 | **Sarvam Translate** | Translates the backup lines used when the brain's own words aren't fit to speak. Hindi, Punjabi and English are written by hand |
 | **Bulbul v4 Flash** | Speaks each step in their language |
 
@@ -74,8 +75,9 @@ It can reply in 10 Indian languages, plus English: Hindi, Punjabi, Bengali, Guja
 ## What it won't do
 
 - **It never presses anything for you.** It has no code for tapping or typing.
-- **It never helps inside payment or bank apps.** It shows you which app sends money, then hides and stops reading the screen.
-- **It never tells you a message is safe.** It points out warning signs, or says it can't see any.
+- **It never helps inside payment or bank apps.** It shows you which app sends money, then hides and stops reading the screen. It knows the common ones by name, and asks Android which other apps take UPI payments. We checked that with a pretend payment app, not a real one. WhatsApp can take payments too, so there it stops at any page that asks for a UPI PIN.
+- **It never tells you a message is safe.** It points out warning signs, or says it can't see any. Those lines are fixed, and code checks everything else it says.
+- **It never plays down a risky button.** Before Delete, Buy or Reset, it asks if that's what you want, unless you've clearly said so. This check isn't perfect: in 40 made-up examples it got 37 right.
 
 ## Your privacy
 
@@ -88,7 +90,7 @@ While it's helping, TapJi sends these to Sarvam, through a small server:
 
 **Pictures never leave the phone.** Some apps don't tell Android about everything on the screen. So during a task, TapJi also looks at a picture of the screen. The phone reads the words in it and throws the picture away. It's never saved or sent. TapJi takes no pictures in bank or payment apps, or on a page with a password box.
 
-It never sends password fields or anything from payment apps, and it blanks out short codes such as OTPs first.
+It never sends password fields or anything from payment apps, and it blanks out short codes such as OTPs first, even with gaps in them, along with card and Aadhaar numbers. Ten-digit phone numbers written without gaps are left in, because dialling and saving contacts need them.
 
 ## Set it up
 

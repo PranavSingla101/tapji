@@ -4,10 +4,12 @@ import android.app.NotificationManager
 import android.app.UiModeManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Uri
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Environment
@@ -31,6 +33,16 @@ class Phone(private val context: Context) {
             .map { it.activityInfo.packageName to it.loadLabel(packages).toString() }
             .filter { (pkg, name) -> pkg != context.packageName && (!ScreenReader.isBlocked(pkg) || name.lowercase() in PAYMENT) }
             .map { it.second }.distinct().sorted().take(120)
+    }
+
+    /**
+     * Asks Android which apps can take a UPI payment, so a bank nobody thought of is off limits too. WhatsApp can as
+     * well, but people need help with it, and TapJi stops at any page that asks for a UPI PIN.
+     */
+    fun findPaymentApps() {
+        ScreenReader.payment = context.packageManager
+            .queryIntentActivities(Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay")), PackageManager.MATCH_ALL)
+            .map { it.activityInfo.packageName }.toSet() - setOf("com.whatsapp", "com.whatsapp.w4b")
     }
 
     private fun state(): Map<String, String> = buildMap {

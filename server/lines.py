@@ -26,6 +26,11 @@ LINES = {
         "finished": "क्या आपका काम हो गया?",
         "stop": "ठीक है।",
         "money": "पैसे {label} से भेजते हैं।",
+        "really": "क्या आप सच में {label} दबाना चाहते हैं?",
+        "scam": "यह धोखा लगता है।",
+        "scam_do": "जवाब मत दीजिए, फ़ोन मत कीजिए, और कोई लिंक मत दबाइए।",
+        "unsure": "इस मैसेज का मुझे पक्का पता नहीं। कुछ भी करने से पहले घर में किसी को दिखा लीजिए।",
+        "no_signs": "मुझे इसमें धोखे की कोई निशानी नहीं दिखी। फिर भी कोड या PIN किसी को मत बताइए।",
     },
     "pa-IN": {
         "scroll_to": "ਥੋੜ੍ਹਾ ਉੱਪਰ ਖਿਸਕਾਓ, {label} ਮਿਲੇਗਾ।",
@@ -48,6 +53,11 @@ LINES = {
         "finished": "ਕੀ ਤੁਹਾਡਾ ਕੰਮ ਹੋ ਗਿਆ?",
         "stop": "ਠੀਕ ਹੈ।",
         "money": "ਪੈਸੇ {label} ਨਾਲ ਭੇਜਦੇ ਹਨ।",
+        "really": "ਕੀ ਤੁਸੀਂ ਸੱਚਮੁੱਚ {label} ਦਬਾਉਣਾ ਚਾਹੁੰਦੇ ਹੋ?",
+        "scam": "ਇਹ ਧੋਖਾ ਲੱਗਦਾ ਹੈ।",
+        "scam_do": "ਜਵਾਬ ਨਾ ਦਿਓ, ਫ਼ੋਨ ਨਾ ਕਰੋ, ਅਤੇ ਕੋਈ ਲਿੰਕ ਨਾ ਦਬਾਓ।",
+        "unsure": "ਇਸ ਮੈਸੇਜ ਦਾ ਮੈਨੂੰ ਪੱਕਾ ਪਤਾ ਨਹੀਂ। ਕੁਝ ਵੀ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਘਰ ਵਿੱਚ ਕਿਸੇ ਨੂੰ ਦਿਖਾ ਲਓ।",
+        "no_signs": "ਮੈਨੂੰ ਇਸ ਵਿੱਚ ਧੋਖੇ ਦੀ ਕੋਈ ਨਿਸ਼ਾਨੀ ਨਹੀਂ ਦਿਸੀ। ਫਿਰ ਵੀ ਕੋਡ ਜਾਂ PIN ਕਿਸੇ ਨੂੰ ਨਾ ਦੱਸੋ।",
     },
     "en-IN": {
         "scroll_to": "Slide up a little. You'll see {label}.",
@@ -70,6 +80,11 @@ LINES = {
         "finished": "Is it sorted now?",
         "stop": "Okay.",
         "money": "{label} is the app for sending money.",
+        "really": "Do you really want to press {label}?",
+        "scam": "This looks like a scam.",
+        "scam_do": "Don't reply, don't call, and don't press any link.",
+        "unsure": "I'm not sure about this message. Show it to someone at home before you do anything.",
+        "no_signs": "I can't see any warning signs. Still, never tell anyone a code or PIN.",
     },
 }
 

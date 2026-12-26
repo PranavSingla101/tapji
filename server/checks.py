@@ -1,6 +1,7 @@
 """Goes over the brain's suggestion before the parent hears it. Plain code, so it always applies."""
 
 import re
+import unicodedata
 
 import safety
 
@@ -11,9 +12,20 @@ SCRIPTS = {
 }
 BLAME = re.compile(r"ग़?लत|गलती|ਗਲਤ|ਗ਼ਲਤ|\bwrong\b|\bmistake\b", re.I)
 SECRET = re.compile(r"\bupi pin\b|\bcvv\b|\bcard number\b|\bnet ?banking\b", re.I)
-RISKY = re.compile(
-    r"\b(delete|remove|uninstall|erase|reset|format|clear|buy|pay|purchase|subscribe|order|block|deactivate|"
-    r"sign out|log ?out|turn off|disable)\b", re.I)
+# Things that can't be undone, and things that can. In Hindi, Marathi and Punjabi the endings change, so only the start
+# of each word is here.
+LASTING = (
+    r"\b(?:delete|remove|uninstall|erase|reset|format|clear|buy|pay|purchase|subscribe|order)\b"
+    r"|हटा|हटवा|मिटा|डिलीट|डिलिट|काढ|अनइंस्टॉल|अनइंस्टाल|रीसेट|रिसेट|फ़ॉर्मैट|फॉर्मैट|फ़ॉर्मेट|फॉर्मेट|ख़रीद|खरीद|खरेदी|भुगतान|पेमेंट|पे कर|सदस्यता|"
+    r"सब्सक्राइब|ऑर्डर"
+    r"|ਹਟਾ|ਮਿਟਾ|ਡਿਲੀਟ|ਅਣਇੰਸਟਾਲ|ਅਣਸਥਾਪਤ|ਰੀਸੈੱਟ|ਰੀਸੈਟ|ਫਾਰਮੈਟ|ਖ਼ਰੀਦ|ਖਰੀਦ|ਭੁਗਤਾਨ|ਸਬਸਕ੍ਰਾਈਬ|ਆਰਡਰ")
+SWITCHING = (r"\b(?:block|deactivate|sign out|log ?out|turn off|disable)\b|ब्लॉक|निष्क्रिय|साइन आउट|लॉग ?आउट|बंद कर"
+             r"|ਬਲਾਕ|ਸਾਈਨ ਆਊਟ|ਲੌਗ ?ਆਊਟ|ਬੰਦ ਕਰ")
+LASTING_WORD, RISKY_WORD = re.compile(LASTING, re.I), re.compile(f"{LASTING}|{SWITCHING}", re.I)
+OTHER_SCRIPT = re.compile("[\u0980-\u09ff\u0a80-\u0dff\u0600-\u06ff]")  # Bengali, Gujarati to Malayalam, and Urdu
+VOUCHES = re.compile(
+    r"\bsafe\b|\bgenuine\b|\blegit|\btrustworthy\b|\bnot a (scam|fraud)\b|\bis real\b|सुरक्षित|भरोसेमंद|असली है|असली लग|सच्चा है|धोखा नहीं|फ़?्रॉड नहीं|"
+    r"ਸੁਰੱਖਿਅਤ|ਭਰੋਸੇਯੋਗ|ਅਸਲੀ ਹੈ|ਸੱਚਾ ਹੈ|ਧੋਖਾ ਨਹੀਂ|নিরাপদ|સુરક્ષિત|સલામત|ಸುರಕ್ಷಿತ|സുരക്ഷിത|ସୁରକ୍ଷିତ|பாதுகாப்பான|సురక్షిత", re.I)
 
 
 WRITING = re.compile(r"^(type|write|enter|search|text message|rcs message|message$|संदेश)", re.I)
@@ -96,12 +108,39 @@ def sayable(label: str) -> bool:
     return any(c.isalnum() for c in label)
 
 
+def plain(text: str) -> str:
+    """Some Hindi letters can be stored in two ways. This picks one."""
+    return unicodedata.normalize("NFC", text)
+
+
+def vouches(say: str, items: list[dict]) -> bool:
+    """Whether it calls something safe or real. TapJi never does. Button names, such as Safe mode, don't count."""
+    for label in sorted((i["label"] for i in items if len(i["label"]) > 2), key=len, reverse=True):
+        say = say.replace(label, " ")
+    return bool(VOUCHES.search(plain(say)))
+
+
+def good_reason(reason: str, language: str) -> bool:
+    """One short sentence in their language, with no number to call, no link, and nothing that calms them down."""
+    if language not in SCRIPTS and re.search("[\u0900-\u0dff]", reason):
+        return False
+    return (len(reason) <= 160 and not re.search(r"\d{3}|https?:|www\.|\?", reason) and not vouches(reason, [])
+            and good_words(reason, language, "answer", [], None))
+
+
 def is_writing_box(target: dict) -> bool:
     return target["type"] == "box" or target["type"] == "words" and bool(WRITING.search(target["label"]))
 
 
-def is_risky(target: dict) -> bool:
-    return bool(RISKY.search(target["label"]))
+def risky_word(target: dict) -> str:
+    """What makes this button risky: a word such as Delete, or its whole name if it's in a script with no list."""
+    if found := RISKY_WORD.search(plain(target["label"])):
+        return found[0].lower()
+    return target["label"] if target["clickable"] and OTHER_SCRIPT.search(target["label"]) else ""
+
+
+def lasts(target: dict) -> bool:
+    return bool(LASTING_WORD.search(plain(target["label"])))
 
 
 def is_money_app(target: dict, home: bool) -> bool:

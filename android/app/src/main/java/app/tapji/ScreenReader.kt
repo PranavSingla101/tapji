@@ -207,18 +207,29 @@ class ScreenReader(private val homePackage: String?) {
 
     companion object {
         private const val MAX_ITEMS = 80
-        private val CODE = Regex("(?<!\\d)\\d{4,8}(?!\\d)")
-        fun hideCodes(text: String) = CODE.replace(text, "####")
+        private val CODE = Regex("(?<!\\p{Nd})\\p{Nd}{4,8}(?!\\p{Nd})")
+        /** A code with gaps, such as 482 913. Tried second: on its own it would let parts of a phone number through. */
+        private val SPACED = Regex("(?<![\\p{Nd}#])(?<![\\p{Nd}#][ \u00a0\u2009.-])\\p{Nd}{1,4}(?:[ \u00a0\u2009.-]\\p{Nd}{1,4})+(?![ \u00a0\u2009.-]?[\\p{Nd}#])")
+        /** Cards and Aadhaar. A phone number with its country code starts with +. */
+        private val LONG = Regex("(?<![\\p{Nd}+])\\p{Nd}{12,19}(?!\\p{Nd})")
+
+        /** Keep in step with hide_codes in server/safety.py. */
+        fun hideCodes(text: String) = SPACED.replace(LONG.replace(CODE.replace(text, "####"), "####")) { found ->
+            if (found.value.count(Char::isDigit) in 4..8) "####" else found.value
+        }
 
         /** TapJi hides in these. Nothing on their screens is read or sent. Keep in step with server/safety.py. */
         private val BLOCKED = setOf(
             "net.one97.paytm", "com.phonepe.app", "com.google.android.apps.nbu.paisa.user",
             "in.org.npci.upiapp", "in.amazon.mShop.android.shopping", "com.sbi.lotusintouch",
             "com.csam.icici.bank.imobile", "com.snapwork.hdfc", "com.axis.mobile",
-            "com.dreamplug.androidapp", "com.mobikwik_new",
+            "com.dreamplug.androidapp", "com.mobikwik_new", "com.Version1", // the last is PNB ONE
         )
         private val BLOCKED_WORDS = Regex("bank|upi|wallet|paisa", RegexOption.IGNORE_CASE)
 
-        fun isBlocked(pkg: String) = pkg in BLOCKED || BLOCKED_WORDS.containsMatchIn(pkg)
+        /** Apps on this phone that take UPI payments, whatever they're called. Filled in by Phone. */
+        @Volatile var payment: Set<String> = emptySet()
+
+        fun isBlocked(pkg: String) = pkg in BLOCKED || pkg in payment || BLOCKED_WORDS.containsMatchIn(pkg)
     }
 }
